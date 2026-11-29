@@ -24,12 +24,15 @@ var _toast: Label
 var _menu: HBoxContainer
 var _overlay: Control
 
+const SKIP_INTERVAL := 0.08
+
 var _typing := false
 var _type_acc := 0.0
 var _line_active := false
 var _auto := false
 var _skip := false
 var _auto_acc := 0.0
+var _skip_acc := 0.0
 var _ending_open := false
 var _loop_recorded := false
 var _dev_panel: Control = null
@@ -114,7 +117,7 @@ func _build() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_text)
 
-	_hint = Kit.label("空格 / 点击 继续 ｜ Ctrl 快进 ｜ Esc 菜单 ｜ F1 调试面板", 12, Kit.c("#5c6b84"))
+	_hint = Kit.label("空格 / 点击 / 滚轮下 继续 ｜ 滚轮上 日志 ｜ 按住 Ctrl 快进 ｜ Esc 菜单 ｜ F1 调试面板", 12, Kit.c("#5c6b84"))
 	vb.add_child(_hint)
 
 	# 顶栏
@@ -180,6 +183,8 @@ func _on_engine_done() -> void:
 	var nxt := Events.advance()
 	if nxt == "":
 		_line_active = false
+		_skip = false
+		_auto = false
 		_show_toast("本章待续 —— 后续事件待编写")
 		return
 	call_deferred("_start_event", nxt)
@@ -315,16 +320,31 @@ func _on_line(line: Dictionary) -> void:
 	_typing = true
 	_line_active = true
 	_auto_acc = 0.0
+	_skip_acc = 0.0
+
+func _is_skipping() -> bool:
+	if _overlay != null or _ending_open or _choice_panel.visible:
+		return false
+	return _skip or Input.is_key_pressed(KEY_CTRL)
 
 func _process(delta: float) -> void:
+	if _is_skipping() and _line_active:
+		if _typing:
+			_typing = false
+			_text.visible_characters = _text.get_total_character_count()
+		_skip_acc += delta
+		if _skip_acc >= SKIP_INTERVAL:
+			_skip_acc = 0.0
+			_advance()
+		return
+	_skip_acc = 0.0
 	if _typing:
-		var speed := 55.0 * Settings.text_speed * (3.0 if _skip else 1.0)
+		var speed := 55.0 * Settings.text_speed
 		_type_acc += delta * speed
 		var total := _text.get_total_character_count()
 		_text.visible_characters = int(min(_type_acc, total))
 		if _text.visible_characters >= total:
 			_typing = false
-			_skip = false
 	elif _auto and _line_active:
 		_auto_acc += delta
 		if _auto_acc > Settings.auto_delay + 0.03 * _text.get_total_character_count():
@@ -341,16 +361,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.ctrl_pressed and event.pressed and event.keycode == KEY_SPACE:
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_open_log()
+		return
 	var go := false
 	if event.is_action_pressed("ui_accept"):
 		go = true
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.pressed and (event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		go = true
 	if not go or not _line_active:
 		return
 	ui_advance()
 
 func ui_advance() -> void:
+	if _skip:
+		_skip = false
 	if not _line_active:
 		return
 	if _typing:
@@ -371,6 +396,7 @@ func _advance() -> void:
 func _on_choice(choice: Dictionary) -> void:
 	_line_active = false
 	_typing = false
+	_skip = false
 	_text.text = str(choice.get("prompt", ""))
 	_text.visible_characters = -1
 	_name_label.text = "选择"
@@ -411,6 +437,7 @@ func _on_ending(_id: String, title: String, text: String) -> void:
 		_loop_recorded = true
 		Saves.record_loop()
 	_auto = false
+	_skip = false
 	_overlay = Control.new()
 	Kit.full(_overlay)
 	add_child(_overlay)
@@ -443,6 +470,7 @@ func _on_ending(_id: String, title: String, text: String) -> void:
 # ── 覆盖层：日志 / 保存 / 读取 / 设置 ─────────────────────
 
 func _open_overlay() -> void:
+	_skip = false
 	_close_overlay()
 	_overlay = Control.new()
 	Kit.full(_overlay)
@@ -574,11 +602,15 @@ func _open_settings() -> void:
 
 func _toggle_auto() -> void:
 	_auto = not _auto
+	if _auto:
+		_skip = false
 	_show_toast("自动播放：" + ("开" if _auto else "关"))
 
 func _toggle_skip() -> void:
-	_skip = true
-	_show_toast("快进中……")
+	_skip = not _skip
+	if _skip:
+		_auto = false
+	_show_toast("快进：" + ("开" if _skip else "关"))
 
 func _open_menu_hint() -> void:
 	_show_toast("Esc：菜单在右上角（日志/保存/读取/设置/分支树）")
