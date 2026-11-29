@@ -8,6 +8,7 @@ var _overlay: Control = null
 func _ready() -> void:
 	Kit.full(self)
 	_build()
+	Audio.play("bgm_title")
 
 func _build() -> void:
 	var bg := Kit.vgrad(Kit.c("#0a0f18"), Kit.c("#1a2333"))
