@@ -1,3 +1,6 @@
 .godot/
 .h/
 *.tmp
+.DS_Store
+docs/*.import
+docs/*.translation
