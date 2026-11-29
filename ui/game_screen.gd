@@ -36,6 +36,7 @@ var _dev_panel: Control = null
 
 func _ready() -> void:
 	Kit.full(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	engine = StoryEngine.new()
 	add_child(engine)
@@ -87,6 +88,7 @@ func _build() -> void:
 
 	# 对话框
 	_dlg = Kit.panel(Kit.c("#0d1119", 0.92), Kit.c("#39465e"))
+	_dlg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dlg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_dlg.offset_left = 40
 	_dlg.offset_right = -40
@@ -95,6 +97,7 @@ func _build() -> void:
 	add_child(_dlg)
 
 	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 6)
 	_dlg.add_child(vb)
 
