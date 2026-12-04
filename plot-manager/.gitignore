@@ -1,0 +1,17 @@
+# 依赖与构建产物
+node_modules/
+target/
+dist/
+
+# 本地数据库（个人写作数据，不入库）
+*.db
+*.db.bak-*
+*.db-journal
+*.db-wal
+
+# 环境与编辑器
+.DS_Store
+.idea/
+.vscode/
+*.iml
+*.log

@@ -1,0 +1,100 @@
+-- Novel Assistant Schema (SQLite)
+-- All tables created idempotently (IF NOT EXISTS).
+
+CREATE TABLE IF NOT EXISTS world_view (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  color TEXT DEFAULT '#3b82f6'
+);
+
+CREATE TABLE IF NOT EXISTS character (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  background_story TEXT DEFAULT '',
+  color TEXT DEFAULT '#3b82f6'
+);
+
+CREATE TABLE IF NOT EXISTS character_relation (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  character_id INTEGER NOT NULL,
+  related_character_id INTEGER NOT NULL,
+  relation_type TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  FOREIGN KEY (character_id) REFERENCES character(id),
+  FOREIGN KEY (related_character_id) REFERENCES character(id)
+);
+
+CREATE TABLE IF NOT EXISTS work (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  synopsis TEXT DEFAULT '',
+  created_at INTEGER,
+  updated_at INTEGER
+);
+
+-- work_id 允许为空：老库升级时由 WorkSchemaMigration 回填，接口层强制要求。
+CREATE TABLE IF NOT EXISTS novel_part (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  work_id INTEGER,
+  title TEXT NOT NULL,
+  order_num INTEGER DEFAULT 1,
+  FOREIGN KEY (work_id) REFERENCES work(id)
+);
+
+CREATE TABLE IF NOT EXISTS novel_volume (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  part_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  order_num INTEGER DEFAULT 1,
+  opening TEXT DEFAULT '',
+  ending TEXT DEFAULT '',
+  FOREIGN KEY (part_id) REFERENCES novel_part(id)
+);
+
+CREATE TABLE IF NOT EXISTS novel_section (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  volume_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  ending TEXT DEFAULT '',
+  order_num INTEGER DEFAULT 1,
+  FOREIGN KEY (volume_id) REFERENCES novel_volume(id)
+);
+
+CREATE TABLE IF NOT EXISTS novel_segment (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  section_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  background_story TEXT DEFAULT '',
+  location_id INTEGER,
+  order_num INTEGER DEFAULT 1,
+  FOREIGN KEY (section_id) REFERENCES novel_section(id),
+  FOREIGN KEY (location_id) REFERENCES world_view(id)
+);
+
+CREATE TABLE IF NOT EXISTS segment_world_view (
+  segment_id INTEGER NOT NULL,
+  world_view_id INTEGER NOT NULL,
+  PRIMARY KEY (segment_id, world_view_id),
+  FOREIGN KEY (segment_id) REFERENCES novel_segment(id),
+  FOREIGN KEY (world_view_id) REFERENCES world_view(id)
+);
+
+CREATE TABLE IF NOT EXISTS segment_character (
+  segment_id INTEGER NOT NULL,
+  character_id INTEGER NOT NULL,
+  PRIMARY KEY (segment_id, character_id),
+  FOREIGN KEY (segment_id) REFERENCES novel_segment(id),
+  FOREIGN KEY (character_id) REFERENCES character(id)
+);
+
+CREATE TABLE IF NOT EXISTS segment_relation (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_segment_id INTEGER NOT NULL,
+  to_segment_id INTEGER NOT NULL,
+  description TEXT DEFAULT '',
+  FOREIGN KEY (from_segment_id) REFERENCES novel_segment(id),
+  FOREIGN KEY (to_segment_id) REFERENCES novel_segment(id)
+);
