@@ -24,6 +24,10 @@ public class WorkSchemaMigration implements ApplicationRunner {
         if (!columnExists("novel_part", "work_id")) {
             jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN work_id INTEGER");
         }
+        if (!columnExists("novel_part", "volume_enabled")) {
+            jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN volume_enabled INTEGER DEFAULT 1");
+            jdbcTemplate.update("UPDATE novel_part SET volume_enabled = 1 WHERE volume_enabled IS NULL");
+        }
 
         long now = System.currentTimeMillis();
         Integer workCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM work", Integer.class);

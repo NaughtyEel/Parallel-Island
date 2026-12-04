@@ -12,7 +12,7 @@
 ```
 作品 work
 └── 部 novel_part
-    └── 卷 novel_volume
+    └── 卷 novel_volume          ← 可省略（volumeEnabled=false）
         └── 大段落 novel_section
             └── 片段 novel_segment
 ```
@@ -100,14 +100,19 @@
 ### 部 Part（必须归属一个作品）
 
 ```json
-{ "id": 1, "workId": 1, "title": "第一部", "orderNum": 1 }
+{ "id": 1, "workId": 1, "title": "第一部", "orderNum": 1, "volumeEnabled": true }
 ```
+
+- `volumeEnabled=true`（默认）：部下面分卷，界面显示卷选择器和卷页签
+- `volumeEnabled=false`：**省略卷层**，界面隐藏所有卷相关控件，大段落直接挂在部下。
+  此时后端自动维护一个标题为 `（不分卷）` 的隐式卷，数据模型不变。
+- 关闭分卷前若该部已有多个卷，接口返回 400，需先删到只剩一个，避免数据"看不见"。
 
 | Method | Path | 说明 |
 |--------|------|------|
 | GET | `/api/novel/part?workId=1` | 该作品的部（省略 `workId` 返回全部） |
-| POST | `/api/novel/part` | 新增，**`workId` 必填** |
-| PUT | `/api/novel/part/{id}` | 修改 |
+| POST | `/api/novel/part` | 新增，**`workId` 必填**，`volumeEnabled` 默认 true |
+| PUT | `/api/novel/part/{id}` | 修改；把 `volumeEnabled` 改成 false 即关闭分卷 |
 | DELETE | `/api/novel/part/{id}` | 删除 |
 
 ### 卷 Volume

@@ -18,13 +18,15 @@
         </el-select>
         <el-button size="small" @click="openPartDialog()">管理</el-button>
       </div>
-      <div class="action-divider"></div>
-      <div class="action-group">
-        <span class="group-label">卷</span>
-        <el-button size="small" type="primary" plain @click="addVolume">＋新增</el-button>
-        <el-button size="small" type="primary" plain @click="editCurrentVolume">编辑</el-button>
-        <el-button size="small" type="danger" plain @click="removeCurrentVolume">删除</el-button>
-      </div>
+      <template v-if="!volumeless">
+        <div class="action-divider"></div>
+        <div class="action-group">
+          <span class="group-label">卷</span>
+          <el-button size="small" type="primary" plain @click="addVolume">＋新增</el-button>
+          <el-button size="small" type="primary" plain @click="editCurrentVolume">编辑</el-button>
+          <el-button size="small" type="danger" plain @click="removeCurrentVolume">删除</el-button>
+        </div>
+      </template>
     </div>
 
     <!-- 作品简介 + 最后更新时间 -->
@@ -43,8 +45,8 @@
       这个作品还没有「部」。点上方「部」右边的「管理」新增第一部，然后依次加卷、大段落、片段。
     </div>
 
-    <!-- 卷页签 -->
-    <div class="volume-tabs" v-if="volumes.length">
+    <!-- 卷页签（不分卷的部不显示） -->
+    <div class="volume-tabs" v-if="volumes.length && !volumeless">
       <div
         v-for="v in volumes"
         :key="v.id"
@@ -141,9 +143,16 @@
 
     <!-- 部管理弹窗 -->
     <el-dialog v-model="partDialogVisible" title="部管理" width="480px">
+      <div class="part-dialog-tip">
+        关闭「分卷」后，这个部下面不再分卷，大段落直接挂在部上（适合单线 RPG / 短篇 galgame）。
+      </div>
       <div v-for="(p, i) in parts" :key="p.id" class="part-row">
-        <el-input v-model="p.title" size="small" style="width: 220px" @change="savePart(p)" />
+        <el-input v-model="p.title" size="small" style="width: 200px" @change="savePart(p)" />
         <el-input-number v-model="p.orderNum" size="small" :min="1" @change="savePart(p)" />
+        <span class="part-switch">
+          <el-switch v-model="p.volumeEnabled" size="small" @change="toggleVolumeEnabled(p)" />
+          <span class="part-switch-label">分卷</span>
+        </span>
         <el-popconfirm title="删除？" @confirm="removePart(p)">
           <el-button size="small" type="danger">删除</el-button>
         </el-popconfirm>
@@ -359,6 +368,9 @@ async function deleteWork() {
 }
 const volumes = computed(() => timeline.value?.volumes || [])
 const currentVolumeId = ref(null)
+// 当前部是否使用「卷」层
+const currentPart = computed(() => parts.value.find(p => String(p.id) === String(currentPartId.value)) || null)
+const volumeless = computed(() => !!currentPart.value && currentPart.value.volumeEnabled === false)
 const currentVolume = computed(() => volumes.value.find(v => String(v.id) === String(currentVolumeId.value)) || null)
 const sections = computed(() => currentVolume.value?.sections || [])
 const geoList = ref([])
@@ -1046,7 +1058,7 @@ async function computeOverlay(flat) {
 
 // ---- 部/卷管理 ----
 function openPartDialog() { partDialogVisible.value = true }
-function addPartRow() { parts.value.push({ title: '新部', orderNum: parts.value.length + 1 }) }
+function addPartRow() { parts.value.push({ title: '新部', orderNum: parts.value.length + 1, volumeEnabled: true }) }
 async function savePart(p) {
   if (p.id) await http.put(`/novel/part/${p.id}`, p)
   else {
@@ -1056,6 +1068,18 @@ async function savePart(p) {
   await loadParts()
   await refreshWorkTime()
 }
+async function toggleVolumeEnabled(p) {
+  try {
+    await http.put(`/novel/part/${p.id}`, { volumeEnabled: p.volumeEnabled })
+    ElMessage.success(p.volumeEnabled ? '已开启分卷' : '已关闭分卷：大段落直接挂在部下')
+  } catch (e) {
+    p.volumeEnabled = !p.volumeEnabled   // 后端拒绝时回滚开关
+    return
+  }
+  await loadParts()
+  await onPartChange()
+}
+
 async function removePart(p) {
   await http.delete(`/novel/part/${p.id}`)
   await loadParts()
@@ -1550,4 +1574,7 @@ onUnmounted(() => {
 }
 .overlay polygon { pointer-events: auto; }
 .part-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.part-dialog-tip { font-size: 12px; color: #7a8aa0; line-height: 1.6; margin-bottom: 10px; }
+.part-switch { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.part-switch-label { font-size: 12px; color: #5a6a7e; }
 </style>

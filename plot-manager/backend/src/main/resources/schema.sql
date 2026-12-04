@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS novel_part (
   work_id INTEGER,
   title TEXT NOT NULL,
   order_num INTEGER DEFAULT 1,
+  -- 1 = 部下面分卷；0 = 省略卷层，大段落直接挂在部下的隐式卷里
+  volume_enabled INTEGER DEFAULT 1,
   FOREIGN KEY (work_id) REFERENCES work(id)
 );
 
