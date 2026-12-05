@@ -5,7 +5,10 @@
         <el-icon v-if="saving" class="is-loading"><Loading /></el-icon>
         <span v-else class="head-label">片段详情</span>
       </div>
-      <el-button size="small" type="danger" @click="confirmDelete">删除</el-button>
+      <div class="head-actions">
+        <el-button size="small" type="primary" plain @click="emit('open-editor', segment.id)">大窗编辑</el-button>
+        <el-button size="small" type="danger" @click="confirmDelete">删除</el-button>
+      </div>
     </div>
 
     <el-form label-width="70px" size="small">
@@ -124,7 +127,7 @@ const props = defineProps({
   geoList: { type: Array, default: () => [] },
   totalOrder: { type: Number, default: 0 }
 })
-const emit = defineEmits(['changed', 'deleted', 'moveOrder'])
+const emit = defineEmits(['changed', 'deleted', 'moveOrder', 'open-editor'])
 
 const segment = ref(null)
 const allWorldViews = ref([])
@@ -254,6 +257,7 @@ onMounted(async () => {
 .panel-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid rgba(180,195,215,0.3); }
 .head-left { display: flex; align-items: center; gap: 6px; }
 .head-label { font-size: 14px; font-weight: 600; color: #5a6a7e; }
+.head-actions { display: flex; gap: 6px; }
 .is-loading { color: #5b8def; font-size: 16px; animation: rotating 1s linear infinite; }
 @keyframes rotating { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .assoc-block { border-top: 1px dashed rgba(180,195,215,0.5); padding-top: 10px; }

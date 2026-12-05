@@ -116,8 +116,18 @@
         @changed="reloadTimeline"
         @deleted="onPanelDeleted"
         @move-order="onMoveOrder"
+        @open-editor="openSegmentEditor"
       />
     </div>
+
+    <!-- 片段大窗口编辑器 -->
+    <SegmentEditorDialog
+      v-model="editorVisible"
+      :segment-id="editorSegmentId"
+      :sections="sections"
+      :geo-list="geoList"
+      @changed="reloadTimeline"
+    />
 
     <!-- 作品管理弹窗 -->
     <el-dialog v-model="workDialogVisible" title="作品信息" width="600px">
@@ -255,6 +265,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import mermaid from 'mermaid'
 import http from '../api'
 import SegmentDetailPanel from '../components/SegmentDetailPanel.vue'
+import SegmentEditorDialog from '../components/SegmentEditorDialog.vue'
 
 mermaid.initialize({
   startOnLoad: false,
@@ -1226,6 +1237,13 @@ async function deleteSegment(id) {
   ElMessage.success('已删除')
   if (selectedSegmentId.value === id) selectedSegmentId.value = null
   await loadTimeline()
+}
+
+const editorVisible = ref(false)
+const editorSegmentId = ref(null)
+function openSegmentEditor(segmentId) {
+  editorSegmentId.value = segmentId
+  editorVisible.value = true
 }
 
 function onPanelDeleted() {
