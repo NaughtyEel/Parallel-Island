@@ -73,8 +73,87 @@ func _build() -> void:
 	add_child(foot)
 
 func _on_new() -> void:
-	Game.reset()
-	Game.router.show_game()
+	_open_name_dialog()
+
+func _open_name_dialog() -> void:
+	_close_overlay()
+	_overlay = Control.new()
+	Kit.full(_overlay)
+	add_child(_overlay)
+
+	var bg_black := ColorRect.new()
+	bg_black.color = Color(0, 0, 0, 1.0)
+	bg_black.mouse_filter = Control.MOUSE_FILTER_STOP
+	_overlay.add_child(bg_black)
+	Kit.full(bg_black)
+
+	var panel := Kit.panel(Kit.c("#141b28"), Kit.c("#33415c"))
+	panel.position = Vector2(370, 210)
+	panel.custom_minimum_size = Vector2(540, 260)
+	_overlay.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	panel.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	margin.add_child(vb)
+
+	vb.add_child(Kit.label("自定义主角名字", 24, Kit.c("#f2e6d8")))
+	vb.add_child(Kit.label("请输入你的名字（留空则默认显示「我」，之后也会沿用此名字）：", 15, Kit.c("#9fb0c8")))
+
+	var input := LineEdit.new()
+	input.placeholder_text = "输入名字（默认：我）"
+	input.text = Saves.player_name if Saves.player_name != "我" else ""
+	input.max_length = 16
+	input.custom_minimum_size = Vector2(440, 42)
+	input.add_theme_font_size_override("font_size", 18)
+	input.add_theme_color_override("font_color", Kit.c("#e8eef8"))
+	input.add_theme_color_override("font_placeholder_color", Kit.c("#667790"))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Kit.c("#0c111b")
+	sb.border_color = Kit.c("#4c6082")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	input.add_theme_stylebox_override("normal", sb)
+	var sb_focus := sb.duplicate()
+	sb_focus.border_color = Kit.c("#8fb6e8")
+	input.add_theme_stylebox_override("focus", sb_focus)
+	vb.add_child(input)
+
+	var start_game := func() -> void:
+		var chosen := input.text.strip_edges()
+		if chosen == "":
+			chosen = "我"
+		Saves.player_name = chosen
+		Saves.save_meta()
+		_close_overlay()
+		Game.reset()
+		Game.router.show_game()
+
+	input.text_submitted.connect(func(_t: String) -> void: start_game.call())
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	vb.add_child(hb)
+
+	var ok := Kit.button("确 定 开 始", 16)
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ok.pressed.connect(start_game)
+	hb.add_child(ok)
+
+	var cancel := Kit.button("取 消", 16)
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.pressed.connect(_close_overlay)
+	hb.add_child(cancel)
+
+	input.call_deferred("grab_focus")
 
 func _on_continue() -> void:
 	_close_overlay()

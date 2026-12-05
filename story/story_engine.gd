@@ -49,7 +49,7 @@ func _run() -> void:
 				return
 			"choice":
 				Game.node_index = idx
-				choice_ready.emit(n)
+				choice_ready.emit(_format_choice(n))
 				return
 			"jump":
 				var jt := str(n.get("goto", ""))
@@ -84,15 +84,31 @@ func _run() -> void:
 				idx += 1
 	story_done.emit()
 
-func _show_line(n: Dictionary) -> void:
-	if n.has("stage"):
-		_merge_stage(n["stage"])
+func _fmt_text(raw: String) -> String:
 	var last_death := ""
 	if not Game.deaths.is_empty():
 		last_death = Story.char_name(str(Game.deaths[Game.deaths.size() - 1]))
+	var pname := Game.player_name.strip_edges()
+	if pname == "":
+		pname = "我"
+	return raw.replace("{victim}", last_death).replace("{player}", pname)
+
+func _format_choice(n: Dictionary) -> Dictionary:
+	var out := n.duplicate(true)
+	out["prompt"] = _fmt_text(str(out.get("prompt", "")))
+	var opts: Array = out.get("options", [])
+	for i in opts.size():
+		if opts[i] is Dictionary:
+			opts[i]["text"] = _fmt_text(str(opts[i].get("text", "")))
+	out["options"] = opts
+	return out
+
+func _show_line(n: Dictionary) -> void:
+	if n.has("stage"):
+		_merge_stage(n["stage"])
 	var line := {
-		"speaker": str(n.get("speaker", "")),
-		"text": str(n.get("text", "")).replace("{victim}", last_death),
+		"speaker": _fmt_text(str(n.get("speaker", ""))),
+		"text": _fmt_text(str(n.get("text", ""))),
 		"char": str(n.get("char", "")),
 	}
 	Game.history.append(line)

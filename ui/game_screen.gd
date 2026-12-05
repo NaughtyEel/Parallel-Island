@@ -23,6 +23,7 @@ var _status: Label
 var _toast: Label
 var _menu: HBoxContainer
 var _overlay: Control
+var _log_scroll: ScrollContainer = null
 
 const SKIP_INTERVAL := 0.08
 
@@ -350,6 +351,17 @@ func _process(delta: float) -> void:
 		if _auto_acc > Settings.auto_delay + 0.03 * _text.get_total_character_count():
 			_advance()
 
+func _input(event: InputEvent) -> void:
+	if _log_scroll != null and is_instance_valid(_log_scroll):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var vbar := _log_scroll.get_v_scroll_bar()
+			var at_bottom := true
+			if vbar != null and vbar.max_value > vbar.page:
+				at_bottom = (_log_scroll.scroll_vertical >= int(vbar.max_value - vbar.page) - 2)
+			if at_bottom:
+				get_viewport().set_input_as_handled()
+				_close_overlay()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _overlay != null or _ending_open:
 		return
@@ -478,6 +490,7 @@ func _open_overlay() -> void:
 	_overlay.add_child(Kit.dimmer())
 
 func _close_overlay() -> void:
+	_log_scroll = null
 	if _overlay != null and is_instance_valid(_overlay):
 		_overlay.queue_free()
 	_overlay = null
@@ -499,9 +512,12 @@ func _open_log() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(860, 440)
 	vb.add_child(scroll)
+	_log_scroll = scroll
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
 	rt.fit_content = true
+	rt.scroll_active = false
+	rt.mouse_filter = Control.MOUSE_FILTER_PASS
 	rt.custom_minimum_size = Vector2(840, 0)
 	rt.add_theme_font_size_override("normal_font_size", 16)
 	var lines: Array = []
@@ -517,6 +533,15 @@ func _open_log() -> void:
 	var close := Kit.button("关闭", 16)
 	close.pressed.connect(_close_overlay)
 	vb.add_child(close)
+	_scroll_log_to_bottom(scroll)
+
+func _scroll_log_to_bottom(scroll: ScrollContainer) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(scroll):
+		var vbar := scroll.get_v_scroll_bar()
+		if vbar != null:
+			scroll.scroll_vertical = int(vbar.max_value)
 
 func _open_save() -> void:
 	_open_overlay()

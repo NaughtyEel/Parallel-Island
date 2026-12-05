@@ -1,455 +1,948 @@
 {
   "id": "prologue",
-  "title": "第一章 · 上岛",
+  "title": "第一章 · 上岛前夕",
   "events": [
-    {
-      "id": "e00_union",
-      "title": "联合会 · 档案",
-      "time_slots": [],
-      "loop": [
-        5,
-        999
-      ],
-      "location": "",
-      "requires": [],
-      "affinity_min": {},
-      "scene": "union",
-      "sky": "night",
-      "bgm": "bgm_union",
-      "chars": [],
-      "props": [],
-      "next": [
-        "e01_alt"
-      ],
-      "fallback": "e01_arrive",
-      "nodes": [
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "——第 5 周目。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "你睁开眼的时候，不在这座岛上，也不在那条船上。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "这里没有海，没有天空，只有一层缓慢流动的、像旧胶片一样的光。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「观测对象：编号仍未收敛。」那个声音说。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「作为交换，我们给你一段档案。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「在宇宙无数的文明之中，总有一些文明与众不同，更加超凡。判断的规则很简单——看这个文明信仰什么。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「几乎所有文明都信仰智慧的存在或化身。唯独超凡的文明，还会去信仰『思考』。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「一个远古的超凡文明，造出了『能够做到一切的机器』。它获得了一切知识与信息。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「而一切知识，本质上是无限接近于一切存在的东西；宇宙遵从守恒——于是相对地，划分出了一个无限接近于一切不存在的东西。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「那就是『恶意存在』。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「制造机器的文明，在获得一切之后，瞬间被它湮灭。遗迹几乎是一个空泡，接近它的智慧都会弥散。」"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "「这就是它的来源。现在，回到岛上去。」"
-        }
-      ]
-    },
-    {
-      "id": "e01_arrive",
-      "title": "上岛",
-      "time_slots": [
-        "morning"
-      ],
-      "loop": [
-        1,
-        1
-      ],
-      "location": "ferry",
-      "requires": [],
-      "affinity_min": {},
-      "scene": "ferry",
-      "sky": "day",
-      "bgm": "bgm_sea",
-      "chars": [],
-      "props": [],
-      "next": [
-        "e02_dock"
-      ],
-      "fallback": "e01_alt",
-      "nodes": [
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "我加入了一个 B 站 UP 主「牢 J」的会员群。原因说出来有点丢人。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "我那时候觉得：抱着电吉他的男人，很帅。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "更丢人的是，我还认真幻想过——大学四年，靠一手吉他收获一些目光，最好再收获几个女孩子的。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "但我也得承认，正是这点俗气的念头，把我推进了这个群。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "群里的人都爱音乐。我们一起研究设备，互相发自己录的段子，半夜两三点还在聊音色。"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "laoj",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "牢 J",
-          "text": "今年不录视频了。都上岛，合奏。我包吃住。",
-          "char": "laoj"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "qianshi",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "茜师傅",
-          "text": "岛上的别墅是洋洋家的。别问多少钱，问就是「不值几个钱」。",
-          "char": "qianshi"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "wanjiang",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "小万",
-          "text": "真的假的？那我机票钱谁报销？",
-          "char": "wanjiang"
-        },
-        {
-          "type": "stage",
-          "chars": []
-        },
-        {
-          "type": "line",
-          "speaker": "狗王",
-          "text": "我琴头刚摔断过一次，这次不能再摔了。"
-        },
-        {
-          "type": "line",
-          "speaker": "8J",
-          "text": "带我一个，我负责拍。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "于是这趟旅行，从「各自录视频」变成了「一起上岛」。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "我还没意识到，这是今年最大的一件事，也是我人生里最不该忘记的一件事。"
-        },
-        {
-          "type": "stage",
-          "chars": []
-        },
-        {
-          "type": "choice",
-          "prompt": "上岛前，群里有人问：「新来的，你上岛是来干嘛的？」",
-          "options": [
-            {
-              "text": "「来学琴的。」",
-              "goto": "a",
-              "aff": {
-                "jiaoguan": 2
-              }
-            },
-            {
-              "text": "「来看看岛。」",
-              "goto": "b",
-              "aff": {
-                "yangyang": 2
-              }
-            },
-            {
-              "text": "「来吃席的。」",
-              "goto": "c",
-              "aff": {
-                "wanjiang": 2
-              }
-            }
-          ]
-        },
-        {
-          "type": "label",
-          "name": "a"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "jiaoguan",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "吉娘姐",
-          "text": "行，那这几天跟我对谱子。",
-          "char": "jiaoguan"
-        },
-        {
-          "type": "jump",
-          "goto": "merge"
-        },
-        {
-          "type": "label",
-          "name": "b"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "yangyang",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "洋洋",
-          "text": "那你可来对了。我的岛，很好看。",
-          "char": "yangyang"
-        },
-        {
-          "type": "jump",
-          "goto": "merge"
-        },
-        {
-          "type": "label",
-          "name": "c"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "wanjiang",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "小万",
-          "text": "吃席？那我得先去问一下厨师。",
-          "char": "wanjiang"
-        },
-        {
-          "type": "jump",
-          "goto": "merge"
-        },
-        {
-          "type": "label",
-          "name": "merge"
-        },
-        {
-          "type": "stage",
-          "chars": []
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "船靠岸的时候，海面上停着一艘很奇怪的军舰。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "它安静地浮在雾里，比我见过的任何一条船都高，桅杆的轮廓也不对。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "我当时只是觉得——它不像新闻里的那些船。"
-        },
-        {
-          "type": "branch",
-          "id": "b_arrive",
-          "title": "序章 · 上岛"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "而今年，事情和往年都不一样。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "这是后来我在很多个「再来一次」里，反复想起的一天。"
-        }
-      ]
-    },
-    {
-      "id": "e01_alt",
-      "title": "上岛（既视感）",
-      "time_slots": [
-        "morning"
-      ],
-      "loop": [
-        2,
-        99
-      ],
-      "location": "ferry",
-      "requires": [],
-      "affinity_min": {},
-      "scene": "ferry",
-      "sky": "day",
-      "bgm": "bgm_sea",
-      "chars": [],
-      "props": [],
-      "next": [
-        "e02_dock"
-      ],
-      "fallback": "",
-      "nodes": [
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "又是这条船。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "海面、雾、那艘军舰的位置，连浪声都和记忆里一模一样。"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "你已经知道，接下来会发生什么。"
-        }
-      ]
-    },
-    {
-      "id": "e02_dock",
-      "title": "抵达码头",
-      "time_slots": [
-        "morning"
-      ],
-      "loop": [
-        1,
-        99
-      ],
-      "location": "ferry",
-      "requires": [],
-      "affinity_min": {},
-      "scene": "dock",
-      "sky": "day",
-      "bgm": "bgm_villa",
-      "chars": [],
-      "props": [],
-      "next": [],
-      "fallback": "",
-      "nodes": [
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "渡轮靠上码头的时候，先闻到的是海腥味，然后是别墅里飘出来的木头和漆的味道。"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "yangyang",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "洋洋",
-          "text": "欢迎来到我的小岛。行李交给管家就行。",
-          "char": "yangyang"
-        },
-        {
-          "type": "stage",
-          "chars": [
-            {
-              "id": "qianshi",
-              "slot": "center"
-            }
-          ]
-        },
-        {
-          "type": "line",
-          "speaker": "茜师傅",
-          "text": "别磨蹭！器材先搬进排练厅，晚上就要合一遍。",
-          "char": "qianshi"
-        },
-        {
-          "type": "branch",
-          "id": "b_dock",
-          "title": "抵达 · 别墅"
-        },
-        {
-          "type": "line",
-          "speaker": "旁白",
-          "text": "（第一章 · 上岛 完）"
-        }
-      ],
-      "arrive_location": "dock"
-    }
+	{
+	  "id": "e00_union",
+	  "title": "联合会 · 档案",
+	  "time_slots": [],
+	  "loop": [
+		5,
+		999
+	  ],
+	  "location": "",
+	  "requires": [],
+	  "affinity_min": {},
+	  "scene": "union",
+	  "sky": "night",
+	  "bgm": "bgm_union",
+	  "chars": [],
+	  "props": [],
+	  "next": [
+        "e01_prep"
+	  ],
+	  "fallback": "e01_prep",
+	  "nodes": [
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "——第 5 周目。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "你睁开眼的时候，不在这座岛上，也不在那条船上。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "这里没有海，没有天空，只有一层缓慢流动的、像旧胶片一样的光。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「观测对象：编号仍未收敛。」那个声音说。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「作为交换，我们给你一段档案。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「在宇宙无数的文明之中，总有一些文明与众不同，更加超凡。判断的规则很简单——看这个文明信仰什么。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「几乎所有文明都信仰智慧的存在或化身。唯独超凡的文明，还会去信仰『思考』。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「一个远古的超凡文明，造出了『能够做到一切的机器』。它获得了一切知识与信息。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「而一切知识，本质上是无限接近于一切存在的东西；宇宙遵从守恒——于是相对地，划分出了一个无限接近于一切不存在的东西。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「那就是『恶意存在』。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「制造机器的文明，在获得一切之后，瞬间被它湮灭。遗迹几乎是一个空泡，接近它的智慧都会弥散。」"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "「这就是它的来源。现在，回到岛上去。」"
+		}
+	  ]
+	},
+	{
+	  "id": "e01_prep",
+	  "title": "1.1 · 上岛前的准备",
+	  "time_slots": [],
+	  "loop": [
+		1,
+		999
+	  ],
+	  "location": "",
+	  "arrive_location": "room",
+	  "requires": [],
+	  "affinity_min": {},
+	  "scene": "room_night",
+	  "sky": "night",
+	  "bgm": "bgm_sea",
+	  "chars": [],
+	  "props": [],
+	  "next": [
+        "e02_lawson"
+	  ],
+	  "fallback": "",
+	  "nodes": [
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "如果你问我，这个世界上最名不副实的地方是哪里。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我大概会毫不犹豫地把手机举到你面前，指着那个每天99+的QQ群聊——「吉他二次元吹水群」。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "按照建群时的伟大愿景，这里本该是一个严肃、硬核、充满艺术气息的电吉他曲谱分享与技术交流群。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "但实际上，打开聊天记录，你会发现这里的真实生态是："
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "早班是不知道从哪个下水道捞出来的抽象屎图，午班是全网最新鲜的烂梗复读，晚班则是精准踩点上线、浓度高到随时能触发网警出动的性压抑发言。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "三班倒，全年无休，连过年都不带停的。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "在这里混了两年多，我早就已经在心里给全群的人精准划好了成分——"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "这个是满嘴跑火车的恶臭男。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "这个是精力无处安放、超级压抑的大学生。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "这个字里行间透着一股班味儿的，八成就是被社会毒打麻了的上班老登。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "反正，绝对不可能是什么正常人。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "要是能有美少女就好了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "……那时候的我，确实是这么坚信不疑的。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "时间一晃到了年底。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "沉寂了半个下午的群聊里，群主牢J像往年一样，准时甩出了一张投票链接。"
+		},
+		{
+		  "type": "stage",
+		  "chars": [
+			{
+			  "id": "laoj",
+			  "slot": "center"
+			}
+		  ]
+		},
+		{
+		  "type": "line",
+		  "speaker": "牢J",
+		  "text": "@全体成员 兄弟们，又到年底了，老规矩，年终安可走起！赶紧投票选曲子啊！",
+		  "char": "laoj"
+		},
+		{
+		  "type": "stage",
+		  "chars": []
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "所谓“年终安可”，是咱们这个QQ群聊全年唯一一件还算正经的事。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "大家投票选出一首曲目，各自在家对着伴奏练、各自录好弹奏视频发给群主。最后由牢J熬几个大夜，把大伙儿五花八门的音轨和画面像DJ搓盘一样混剪到一块儿。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "前两年都办成了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "平时在群里互相拿表情包糊脸、连一句人话都凑不齐的一群人，在视频成片发出来的那一刻，竟然真的有种“我们在一起做成了什么了不起的事”的错觉。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "……按理说，今年也该这样才对。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "可这一次，投票链接发出去整整两个小时。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "群里安静得像被全员禁言了一样。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "平时一秒能刷出十条废话的聊天框，此刻只有零星几个“+1”“太忙了”“咕咕咕”，很快就被尴尬的沉默吞没。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "其实大家心里都清楚为什么。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "今年的气氛，确实有点不太对劲。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "打开新闻，大环境肉眼可见地不景气，海外地缘政治乱成一锅粥，地图上好几个地方还在真枪实弹地打仗；关掉新闻，回到自己的生活里，焦虑更是精准地按着每个人的头摩擦。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "群里那帮大学生，有的正面临毕业即失业的绝境，有的学着文科、看着招聘软件上“已读不回”的对话框怀疑人生；还有的抱着心爱的电吉他发呆，突然惊恐地发现——除了拨弄这六根钢丝，自己好像什么都不会。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "上班的也没好到哪儿去。想卷加班的正在工位上连轴转，不想加班的躺在出租屋里盯着天花板焦虑明天会不会被优化。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "连打开效果器、拿起琴调个音的力气，好像都被现实悄悄抽干了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我盯着屏幕里那个孤零零的投票链接，叹了口气，手指悬在键盘上，终究还是没点下“参与”。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "算了吧。今年……大概是真的办不成了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "就在我准备关掉QQ睡觉的时候，一个平时说话都自带“壕无人性”气场的头像，突然在群里亮了起来。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "那是群里公认的少爷——洋洋。"
+		},
+		{
+		  "type": "stage",
+		  "chars": [
+			{
+			  "id": "yangyang",
+			  "slot": "center"
+			}
+		  ]
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "大伙儿今年怎么都蔫儿成这样了？",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "行吧，其实我这边也有点烦心事。",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "群里稀稀拉拉冒出几个问号。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "我家在东南那边的海岛上，不是有栋以前拿来做私人厨房的别墅吗？",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "今年游客变少，那地方彻底空下来了。",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "关键是空着更亏啊！海边嘛，隔三差五就得请人除草、打理院子，厨房和屋里那些器械部件海风一吹就生锈，换一轮养护费一分都少不了，白白烧钱。",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我看着屏幕，心里默默吐槽了一句：万恶的资本家，连烦恼都透着一股我等凡人无法共情的清香。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "紧接着，洋洋的下一条消息跳了出来。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "反正钱都得花，空着也是空着。",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "要不这样——大伙儿干脆都上岛玩几天呗？吃住算我的。",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "洋洋",
+		  "text": "顺手把今年的年终安可……从各自录视频，改成线下大合奏？",
+		  "char": "yangyang"
+		},
+		{
+		  "type": "stage",
+		  "chars": []
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "一秒。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "两秒。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "三秒后，死水一潭的「吉他二次元吹水群」，彻底炸了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "？？？？？？",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "后备箱",
+		  "text": "什么？！要当海岛奇兵？？",
+		  "char": "leila"
+		},
+		{
+		  "type": "line",
+		  "speaker": "牢J",
+		  "text": "线下组一辈子乐队吗。",
+		  "char": "laoj"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "满屏抽象表情包瞬间把刚才那股挥之不去的丧气冲得一干二净。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "看着不断滚动的聊天窗口，原本已经缩进被窝里的我，莫名其妙地坐直了身子。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "海岛。私人别墅。还有一群认识了两年、却连对方是圆是扁都不知道的网友。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "……怎么想，这趟旅程都透着一股“要么是青春神回，要么是全员被噶腰子”的离谱气息。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "但我看着角落里落了一层薄灰的电吉他，手指还是鬼使神差地敲下了一行字，点了发送。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "{player}",
+		  "text": "算我一个。"
+		},
+		{
+		  "type": "branch",
+		  "id": "b_prep",
+		  "title": "1.1 · 上岛前的准备"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "就这样，在年底的寒风里，一场荒诞线下面基之旅，正式拉开了序幕。"
+		}
+	  ]
+	},
+	{
+	  "id": "e02_lawson",
+	  "title": "1.2 · 和小万的初次见面",
+	  "time_slots": [],
+	  "loop": [
+		1,
+		999
+	  ],
+	  "location": "",
+	  "arrive_location": "lawson",
+	  "requires": [],
+	  "affinity_min": {},
+	  "scene": "lawson",
+	  "sky": "day",
+	  "bgm": "bgm_villa",
+	  "chars": [],
+	  "props": [],
+	  "next": [],
+	  "fallback": "",
+	  "nodes": [
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "推开罗森便利店大门的那一刻，"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "【会不会见面被噶腰子呢？】的想法涌上心头，但是空调的冷气扑面而来，将我的胡思乱想吹散了一半。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "老实说，来之前我已经对小万的心里画像精确到了像素级。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "一个在东北地区日企老实打工，常年被繁琐流程压榨的程序员老哥。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "平时永远说着低能量没有感情的话，字数往往不超过8个字，有一种电池即将报废充不进去电，而只能以低功耗运行的老旧安卓手机的感觉。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "但是群友平时在群里“搬屎”的时候，他却总能偶尔冒出一个泡来锐评一两句。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "而且是全天常在？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "顺带再吐槽一下公司的傻福经理什么也不懂，前辈竟然连Excel都要打印出来拿计算器复核之类的。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "当然，小万最神秘的地方在于，每隔一段时间，他就会以一种“隐藏大手子”的姿态突然出击，一声不吭地往群文件里丢一大堆连名字都懒得改的纯MP4文件。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "——VID_20261104_2314.mp4、新建音频(1).mp4。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "点开一看，竟然全都是能把琴弦搓出火星子的高速电吉他速弹练习记录。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "怎么看，这都是一个穿着格子衫、发际线岌岌可危、纯度极高的直男技术宅吧？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "话说一会见面该如何称呼呢？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我一边心里默念着一会儿见面该如何自然的打着招呼，一边扫视着便利店靠窗的用餐区。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "然后，我的视线定格在了最里面的角落。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "“嗯？小万呢？”"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我下意识地掏出手机，点开QQ小窗，最后确认了一遍群管理“小万”十分钟前发来的消息："
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "我到了，在罗森靠窗的位置。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "桌上有杯豆奶。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "我觉得还挺好喝的。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我缓缓抬头，视线越过那位大姐姐极其犯规的身材曲线，精准地落在了她面前的桌面上——那里，正安静地立着一杯罗森自产的招牌豆奶。杯壁上的水珠早就干了，看样子已经放凉了有一阵子。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "可能是感觉到了门外刚进来的我，她小心的抬头瞥了一眼这里，随即又低头继续看起了手机，手机上好像还显示了QQ群聊的界面。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "疑似小万的大姐姐带着疑惑的表情向门口看了过来。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "卧槽？不是哥们？！"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "你告诉我，这个戴着圆框眼镜、气质温婉又带着点腼腆、身材好到让人视线根本不知道该往哪儿放的巨乳大姐姐……就是那个在群里天天吐槽日企同事、锐评群友搬屎、半夜甩电吉他速弹MP4的直男程序员小万？！"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我深吸一口气，强行把嘴边那句刚才考虑称呼的“万哥”咽回肚子里，同手同脚地走了过去，试探性地开口："
+		},
+		{
+		  "type": "stage",
+		  "chars": [
+			{
+			  "id": "wanjiang",
+			  "slot": "center"
+			}
+		  ]
+		},
+		{
+		  "type": "line",
+		  "speaker": "{player}",
+		  "text": "那个……请问，是小万吗？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "面前的大姐姐闻声微微一顿，缓缓抬起头。镜片后的眼睛清澈又带着几分刚从代码世界里抽离出来的茫然。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "看到我的一瞬间，她似乎有些不好意思地抿了抿嘴，轻轻推了一下滑落的圆框眼镜，声音比我想象中还要轻柔，透着一股熟悉的低能量感。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "啊……嗯，是我。你到了啊。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "{player}",
+		  "text": "呃，对！不好意思不好意思，路上有点堵，让你久等了吧？豆奶都凉了……"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "啊啊没事……那个呃，我也刚到没多久，正好看看书打发时间。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她把面前那杯早就凉透的豆奶往旁边推了推，腾出一点桌面空间，随即指了指身旁的空位，说了一声“你也坐。”眼神就重新飘回了自己摊开的书页上，语气平淡得像是在平时在群里一样。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我愣了两秒，老老实实拉过旁边的凳子坐了下来。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "空气突然陷入了死一般的寂静。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "怎么办，线上在群里插科打诨、互相发抽象表情包的时候明明那么丝滑，怎么到了线下，面对这么一位巨乳大姐姐，我反倒直接触发了社恐被动？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "是不是需要找个话题打破僵局？但是她在看书……"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "说点什么应该没问题吧，大家应该先熟悉熟悉嘛。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我悄悄侧过头，打算从她正在看的书入手——毕竟，夸奖女生的阅读品味，或者聊聊书里的内容，总不会出错吧？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我看清了她手里那本厚如板砖的书的封面：《算法大全》。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "……好吧，程序员嘛，看点算法书很正常，说明人家很上进嘛！"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我又把目光移向她手边散落在桌上的另外两本书："
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "一本是《Nacos源码解析》。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "另一本是……《COBOL （一堆英文字母）》？？？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "等一下，为什么会有COBOL ?我记得COBOL是上个世纪60年代美国人开发的，为什么她在看这个？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我张了张嘴，脑子里疯狂检索着自己贫瘠的知识库，试图从这三本书里挤出一句显得自己没那么像文盲的开场白。"
+		},
+		{
+		  "type": "choice",
+		  "prompt": "要说点什么来打破沉默？",
+		  "options": [
+			{
+			  "text": "那个……你们公司还在用 COBOL 啊？平时不会还要用传真机交代码吧？",
+			  "goto": "opt_cobol",
+			  "aff": {
+				"wanjiang": 2
+			  },
+			  "flags": {
+				"lawson_topic": "cobol"
+			  }
+			},
+			{
+			  "text": "那个……你平时弹电吉他的时候，左手小指不会抽筋吗？",
+			  "goto": "opt_guitar",
+			  "aff": {
+				"wanjiang": 1
+			  },
+			  "flags": {
+				"lawson_topic": "guitar"
+			  }
+			},
+			{
+			  "text": "保持沉默，假装研究罗森关东煮的价目表。",
+			  "goto": "opt_silent",
+			  "flags": {
+				"lawson_topic": "silent"
+			  }
+			}
+		  ]
+		},
+		{
+		  "type": "label",
+		  "name": "opt_cobol"
+		},
+		{
+		  "type": "line",
+		  "speaker": "{player}",
+		  "text": "那个……你们公司还在用 COBOL 啊？平时不会还要用传真机交代码吧？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "……差不多吧。上个月经理还让我把报错日志打成纸质版盖章。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她语气平淡得像在念天气预报，说完轻轻叹了口气，嘴角却极轻微地松动了一点。"
+		},
+		{
+		  "type": "jump",
+		  "goto": "after_choice"
+		},
+		{
+		  "type": "label",
+		  "name": "opt_guitar"
+		},
+		{
+		  "type": "line",
+		  "speaker": "{player}",
+		  "text": "那个……你平时弹电吉他的时候，左手小指不会抽筋吗？"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "会。练完爬格子涂点红花油就好了。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "非常务实、毫无多余废话的回答。不愧是小万。"
+		},
+		{
+		  "type": "jump",
+		  "goto": "after_choice"
+		},
+		{
+		  "type": "label",
+		  "name": "opt_silent"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我干脆闭上嘴，假装聚精会神地研究起柜台上方罗森关东煮的价目表。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "……你饿了吗？他们家萝卜还行。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "没想到最后居然是她先开了口。"
+		},
+		{
+		  "type": "jump",
+		  "goto": "after_choice"
+		},
+		{
+		  "type": "label",
+		  "name": "after_choice"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "窗外传来一阵极其丝滑的电机减速声，紧接着是一声清脆又充满科技感的“滴嘟——”解锁提示音。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "我和小万同时转头看向落地窗外。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "只见便利店门口的停车位上，停着一辆线条凌厉、车漆亮得反光、一看就是刚提不久的九号电动车。车子本身帅得很有压迫感，但从车上下来的身影，画风却截然相反。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "那是个个子很矮、身形削瘦得仿佛一阵大风就能刮跑的女生。她穿着一身松松垮垮的深色工装，宽大的袖口和裤脚显得她整个人更小只了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她费了点劲才把崭新的九号支好，摘下略显硕大的头盔抱在怀里，站在便利店门口深吸了一口气，像是在做什么重大心理建设。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "罗森的门再次被推开，响起了迎宾的铃声。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她几乎是贴着门缝溜进来的，怀里死死抱着头盔当盾牌，一双眼睛不安地在店里四处乱瞟。看到靠窗的小万时，她明显松了口气，小步挪了过来。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "可当视线扫到坐在小万旁边的我时，她的脚步瞬间僵住，眼神“唰”地一下弹开，死死盯住了地砖的缝隙。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "来了啊。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "？？？",
+		  "text": "嗯……对、对不起，我来晚了……"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她的声音细得像蚊子哼哼，手指无意识地抠着头盔的边缘。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "没事。新车骑着还习惯吗？",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "提到车，她悄悄往窗外瞥了一眼那辆锃亮的九号，眼神里闪过一丝极淡的、转瞬即逝的小得意，随即又飞快地缩回壳里。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "？？？",
+		  "text": "还、还行……就是提速太快了，刚才在路口差点没刹住……"
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "小心和赛博坦星人掰手腕哦。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "？？？",
+		  "text": "不会的呀，新买的头盔超级结实。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "她一边小声嘟囔着，一边极其隐蔽地用余光偷瞄了我半秒，跟我对上视线的瞬间又像受惊的仓鼠一样猛地把头低了下去，耳朵尖肉眼可见地红了。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "嗯？这位是谁？"
+		},
+		{
+		  "type": "stage",
+		  "chars": [
+			{
+			  "id": "wanjiang",
+			  "slot": "left"
+			},
+			{
+			  "id": "leila",
+			  "slot": "right"
+			}
+		  ]
+		},
+		{
+		  "type": "line",
+		  "speaker": "小万",
+		  "text": "哦对哦，你没有见过她，她是后备箱哈哈哈。",
+		  "char": "wanjiang"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "小万温柔的看着后备箱，笑着说道。"
+		},
+		{
+		  "type": "line",
+		  "speaker": "",
+		  "text": "嗯？！"
+		},
+		{
+		  "type": "branch",
+		  "id": "b_lawson",
+		  "title": "1.2 · 和小万的初次见面"
+		}
+	  ]
+	}
   ]
 }

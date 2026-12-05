@@ -8,6 +8,7 @@ const META_PATH := "user://branch_tree.json"
 var branch_meta: Dictionary = {}   # branch_id -> {title, time, snapshot}
 var loop_count: int = 0            # 已完成周目数
 var ending_meta: Dictionary = {}   # ending_id -> {title, time}
+var player_name: String = ""       # 玩家自定义主角名（跨周目记忆）
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
@@ -73,12 +74,18 @@ func load_meta() -> void:
 		branch_meta = d.get("branches", {})
 		ending_meta = d.get("endings", {})
 		loop_count = int(d.get("loop_count", 0))
+		player_name = str(d.get("player_name", ""))
 
 func save_meta() -> void:
 	var f := FileAccess.open(META_PATH, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"branches": branch_meta, "endings": ending_meta, "loop_count": loop_count}, "\t"))
+	f.store_string(JSON.stringify({
+		"branches": branch_meta,
+		"endings": ending_meta,
+		"loop_count": loop_count,
+		"player_name": player_name,
+	}, "\t"))
 	f.close()
 
 func record_loop() -> void:

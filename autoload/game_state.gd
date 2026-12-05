@@ -8,6 +8,7 @@ var story_id: String = "prologue"
 var node_index: int = 0
 
 var event_id: String = ""
+var player_name: String = "我"
 var loop: int = 1
 var time_slot: String = "morning"   # morning / noon / dusk / night
 var location: String = "ferry"      # ferry / dock / villa / warship ...
@@ -24,9 +25,12 @@ func reset() -> void:
 	story_id = "prologue"
 	node_index = 0
 	event_id = ""
+	player_name = "我"
 	loop = 1
 	if Saves != null:
 		loop = Saves.loop_count + 1
+		if Saves.player_name.strip_edges() != "":
+			player_name = Saves.player_name.strip_edges()
 	time_slot = "morning"
 	location = "ferry"
 	seen_events = []
@@ -57,6 +61,7 @@ func snapshot() -> Dictionary:
 		"story_id": story_id,
 		"node_index": node_index,
 		"event_id": event_id,
+		"player_name": player_name,
 		"loop": loop,
 		"time_slot": time_slot,
 		"location": location,
@@ -74,6 +79,9 @@ func restore(d: Dictionary) -> void:
 	story_id = str(d.get("story_id", "prologue"))
 	node_index = int(d.get("node_index", 0))
 	event_id = str(d.get("event_id", ""))
+	player_name = str(d.get("player_name", "我"))
+	if player_name.strip_edges() == "":
+		player_name = "我"
 	loop = int(d.get("loop", 1))
 	time_slot = str(d.get("time_slot", "morning"))
 	location = str(d.get("location", "ferry"))
