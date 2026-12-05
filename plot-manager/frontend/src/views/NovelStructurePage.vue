@@ -627,8 +627,28 @@ function switchVolume(volId) {
   loadTimeline()
 }
 
+/**
+ * 保存后强制从后端重新拉一次 timeline 再重绘。
+ * 只调用 loadTimeline() 是不够的：它看到 timeline.value 已存在就直接重绘，
+ * 地点名称/颜色这些服务端算好的字段会一直是旧的，画布看起来“没反应”。
+ */
+async function refreshTimelineData() {
+  if (!currentPartId.value) {
+    timeline.value = null
+    renderedRelations.value = []
+    return
+  }
+  const keepVolume = currentVolumeId.value
+  timeline.value = await http.get(`/novel/part/${currentPartId.value}/timeline`)
+  const stillValid = volumes.value.some(v => String(v.id) === String(keepVolume))
+  if (!stillValid) {
+    currentVolumeId.value = volumes.value.length ? volumes.value[0].id : null
+  }
+  await loadTimeline(true)
+}
+
 function reloadTimeline() {
-  loadTimeline()
+  refreshTimelineData()
 }
 
 // 监听当前卷变化，重新渲染时序图
@@ -1109,7 +1129,7 @@ async function addVolume() {
       orderNum: volumes.value.length + 1
     })
     ElMessage.success('已新增卷')
-    await loadTimeline()
+    await refreshTimelineData()
     // 选中新卷
     const newVol = volumes.value[volumes.value.length - 1]
     if (newVol) currentVolumeId.value = newVol.id
@@ -1124,7 +1144,7 @@ function editCurrentVolume() {
       if (!value) return
       await http.put(`/novel/volume/${currentVolume.value.id}`, { title: value })
       ElMessage.success('已保存卷')
-      await loadTimeline()
+      await refreshTimelineData()
     }).catch(() => {})
 }
 async function removeCurrentVolume() {
@@ -1133,7 +1153,7 @@ async function removeCurrentVolume() {
   await http.delete(`/novel/volume/${currentVolume.value.id}`)
   ElMessage.success('已删除卷')
   currentVolumeId.value = null
-  await loadTimeline()
+  await refreshTimelineData()
   if (volumes.value.length) currentVolumeId.value = volumes.value[0].id
 }
 
@@ -1150,7 +1170,7 @@ async function addSection() {
       orderNum: sections.value.length + 1
     })
     ElMessage.success('已新增大段落')
-    await loadTimeline()
+    await refreshTimelineData()
   } catch (e) {
     console.error('addSection error', e)
   }
@@ -1200,14 +1220,14 @@ async function confirmSectionDelete() {
   ElMessage.success(`已删除 ${selectedSectionsToDelete.value.length} 个大段落`)
   selectedSectionId.value = null
   selectedSectionsToDelete.value = []
-  await loadTimeline()
+  await refreshTimelineData()
 }
 async function saveVolume() {
   try {
     await http.put(`/novel/section/${volForm.id}`, { title: volForm.title, ending: volForm.ending })
     ElMessage.success('已保存大段落')
     volDialogVisible.value = false
-    await loadTimeline()
+    await refreshTimelineData()
   } catch (e) {
     console.error('saveSection error', e)
     ElMessage.error('保存失败：' + (e?.message || '未知错误'))
@@ -1280,7 +1300,7 @@ async function onMoveOrder({ segmentId, direction }) {
     locationId: segs[targetIdx].locationId, orderNum: segs[targetIdx].orderNum
   })
   ElMessage.success('排序已调整')
-  await loadTimeline()
+  await refreshTimelineData()
   // 强制刷新右侧面板：先设为null再设回，触发watch重新加载
   selectedSegmentId.value = null
   await nextTick()
@@ -1310,7 +1330,7 @@ async function saveSegment() {
   }
   ElMessage.success('已保存')
   segDialogVisible.value = false
-  await loadTimeline()
+  await refreshTimelineData()
 }
 
 // ---- 关系 ----
@@ -1340,13 +1360,13 @@ async function saveRelation() {
   }
   ElMessage.success('已保存')
   relDialogVisible.value = false
-  await loadTimeline()
+  await refreshTimelineData()
 }
 async function deleteRelation() {
   await http.delete(`/segment/relation/${relForm.id}`)
   ElMessage.success('已删除')
   relDialogVisible.value = false
-  await loadTimeline()
+  await refreshTimelineData()
 }
 
 onMounted(async () => {

@@ -12,11 +12,12 @@
     <template #header>
       <div class="ed-head">
         <span class="ed-head-title">片段编辑</span>
-        <span class="ed-head-status" :class="{ ok: !saving && dirtyCount === 0 && lastSavedAt }">
+        <span class="ed-head-status" :class="{ ok: !saving && dirtyCount === 0 && lastSavedAt, edit: editing && !saving && dirtyCount === 0 }">
           <template v-if="saving">保存中…</template>
+          <template v-else-if="!editing">只读</template>
           <template v-else-if="dirtyCount > 0">未保存（{{ dirtyCount }} 处改动）</template>
           <template v-else-if="lastSavedAt">已自动保存 {{ lastSavedAt }}</template>
-          <template v-else>只读</template>
+          <template v-else>编辑中</template>
         </span>
       </div>
     </template>
@@ -81,7 +82,7 @@
       <div class="ed-footer">
         <span class="ed-hint">编辑时改动会自动保存（约 1 秒），也可以手动保存</span>
         <div class="ed-btns">
-          <el-button v-if="!editing" type="primary" @click="startEdit">编辑</el-button>
+          <el-button v-if="!editing" type="primary" :disabled="loading" @click="startEdit">编辑</el-button>
           <el-button v-else type="primary" :loading="saving" @click="saveNow(true)">保存</el-button>
           <el-button @click="close">关闭</el-button>
         </div>
@@ -109,6 +110,7 @@ const visible = computed({
 })
 
 const loading = ref(false)
+const loadedId = ref(null)
 const saving = ref(false)
 const editing = ref(false)
 const panelHeight = ref(Math.min(720, Math.max(420, Math.round(window.innerHeight * 0.72))))
@@ -146,6 +148,7 @@ async function load() {
     dirtyCount.value = 0
     lastSavedAt.value = ''
     editing.value = false
+    loadedId.value = d.id
   } finally {
     loading.value = false
   }
@@ -175,6 +178,8 @@ function scheduleAutoSave() {
 
 async function saveNow(manual = false) {
   if (!form.id) return
+  // 闸门：弹窗还没把服务端内容取回来时，绝不能拿空表单去覆盖正文
+  if (loadedId.value !== form.id) return
   if (!editing.value && manual) return
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   const payload = snapshot()
@@ -195,6 +200,10 @@ async function saveNow(manual = false) {
 }
 
 function startEdit() {
+  if (loading.value || loadedId.value !== form.id) {
+    ElMessage.warning('内容还在加载，稍等一下再编辑')
+    return
+  }
   editing.value = true
 }
 
@@ -212,6 +221,7 @@ function reset() {
   dirtyCount.value = 0
   lastSavedAt.value = ''
   form.id = null
+  loadedId.value = null
 }
 
 // ---- 上下拖拽调高度 ----
@@ -263,6 +273,7 @@ watch(() => props.modelValue, (v) => { if (v) load() })
 .ed-head-title { font-size: 15px; font-weight: 700; color: #1e3a5f; }
 .ed-head-status { font-size: 12px; color: #b45309; }
 .ed-head-status.ok { color: #15803d; }
+.ed-head-status.edit { color: #2563eb; }
 
 .ed-body { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding-right: 4px; }
 .ed-row { display: flex; flex-direction: column; gap: 6px; }
