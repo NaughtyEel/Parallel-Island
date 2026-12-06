@@ -1007,6 +1007,118 @@ async function computeOverlay(flat) {
         }
         svg.appendChild(g)
       })
+
+      // 大段落之间：虚线 + 中间箭头，从左往右指向下一个
+      let defs = svg.querySelector('defs')
+      if (!defs) {
+        defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+        svg.insertBefore(defs, svg.firstChild)
+      }
+      if (!defs.querySelector('#sectionArrow')) {
+        const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker')
+        marker.setAttribute('id', 'sectionArrow')
+        marker.setAttribute('viewBox', '0 0 10 10')
+        marker.setAttribute('refX', '9')
+        marker.setAttribute('refY', '5')
+        marker.setAttribute('markerWidth', '6')
+        marker.setAttribute('markerHeight', '6')
+        marker.setAttribute('orient', 'auto')
+        const tri = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        tri.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z')
+        tri.setAttribute('fill', '#94a3b8')
+        marker.appendChild(tri)
+        defs.appendChild(marker)
+      }
+      for (let i = 0; i + 1 < tops.length; i++) {
+        const a = tops[i]
+        const b = tops[i + 1]
+        const ay = parseFloat(a.getAttribute('y')) + parseFloat(a.getAttribute('height')) / 2
+        const x1 = parseFloat(a.getAttribute('x')) + parseFloat(a.getAttribute('width')) + 5
+        const x2 = parseFloat(b.getAttribute('x')) - 5
+        if (x2 <= x1) continue
+        const mid = x1 + (x2 - x1) * 0.55
+        const seg1 = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+        seg1.setAttribute('x1', x1); seg1.setAttribute('y1', ay)
+        seg1.setAttribute('x2', mid); seg1.setAttribute('y2', ay)
+        seg1.setAttribute('stroke', '#94a3b8')
+        seg1.setAttribute('stroke-width', '1.4')
+        seg1.setAttribute('stroke-dasharray', '5 4')
+        seg1.setAttribute('marker-end', 'url(#sectionArrow)')
+        seg1.setAttribute('class', 'overlay-elem')
+        svg.appendChild(seg1)
+        const seg2 = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+        seg2.setAttribute('x1', mid); seg2.setAttribute('y1', ay)
+        seg2.setAttribute('x2', x2); seg2.setAttribute('y2', ay)
+        seg2.setAttribute('stroke', '#94a3b8')
+        seg2.setAttribute('stroke-width', '1.4')
+        seg2.setAttribute('stroke-dasharray', '5 4')
+        seg2.setAttribute('class', 'overlay-elem')
+        svg.appendChild(seg2)
+      }
+
+      // 大段落下方：半透明灰底 + 宋体小字显示结尾总结
+      const by = actors.map(r => parseFloat(r.getAttribute('y')))
+      const maxY = Math.max(...by)
+      const bottoms = actors
+        .filter(r => Math.abs(parseFloat(r.getAttribute('y')) - maxY) < 1)
+        .sort((a, b) => parseFloat(a.getAttribute('x')) - parseFloat(b.getAttribute('x')))
+      let extraHeight = 0
+      bottoms.forEach((rect, i) => {
+        const sec = ordered[i]
+        if (!sec) return
+        const text = (sec.ending || '').trim()
+        if (!text) return
+        const bx = parseFloat(rect.getAttribute('x'))
+        const bw = parseFloat(rect.getAttribute('width'))
+        const bh = parseFloat(rect.getAttribute('height'))
+        const fontSize = 11
+        const lineHeight = 15
+        const cpl = Math.max(6, Math.floor((bw - 14) / fontSize))
+        const lines = []
+        for (let k = 0; k < text.length && lines.length < 5; k += cpl) {
+          lines.push(text.slice(k, k + cpl))
+        }
+        if (text.length > cpl * 5) lines[4] = lines[4].slice(0, cpl - 1) + '…'
+        const boxH = lines.length * lineHeight + 10
+        const boxY = parseFloat(rect.getAttribute('y')) + bh + 10
+
+        const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+        box.setAttribute('x', bx)
+        box.setAttribute('y', boxY)
+        box.setAttribute('width', bw)
+        box.setAttribute('height', boxH)
+        box.setAttribute('rx', '6')
+        box.setAttribute('fill', 'rgba(148,163,184,0.16)')
+        box.setAttribute('stroke', 'rgba(148,163,184,0.4)')
+        box.setAttribute('stroke-width', '1')
+        box.setAttribute('class', 'overlay-elem')
+        svg.appendChild(box)
+
+        lines.forEach((line, li) => {
+          const t = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+          t.setAttribute('x', bx + 7)
+          t.setAttribute('y', boxY + 13 + li * lineHeight)
+          t.setAttribute('font-family', 'SimSun, 宋体, "Songti SC", serif')
+          t.setAttribute('font-size', String(fontSize))
+          t.setAttribute('fill', '#475569')
+          t.textContent = line
+          t.setAttribute('class', 'overlay-elem')
+          svg.appendChild(t)
+        })
+        extraHeight = Math.max(extraHeight, boxH + 16)
+      })
+
+      if (extraHeight > 0) {
+        const vb = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number)
+        if (vb.length === 4) {
+          svg.setAttribute('viewBox', `${vb[0]} ${vb[1]} ${vb[2]} ${vb[3] + extraHeight}`)
+        }
+        const curH = parseFloat(svg.getAttribute('height')) || 0
+        if (curH) {
+          svg.setAttribute('height', String(curH + extraHeight))
+          svg.style.height = (curH + extraHeight) + 'px'
+        }
+      }
     }
   } catch (e) {
     console.warn('section gear render failed', e)
