@@ -50,6 +50,7 @@ import { ref, onMounted, watch } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import { hashColor, nextColor, normalizeColor } from '../utils/palette'
 
 const props = defineProps({
   type: { type: String, required: true },
@@ -59,12 +60,13 @@ const props = defineProps({
 const list = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
-const editing = ref({ id: null, name: '', description: '', color: '#3b82f6' })
+const editing = ref({ id: null, name: '', description: '', color: '' })
 
 async function load() {
   loading.value = true
   try {
-    list.value = await http.get('/world-view', { params: { type: props.type } }) || []
+    const rows = await http.get('/world-view', { params: { type: props.type } }) || []
+    list.value = rows.map(normalizeColor)
   } finally {
     loading.value = false
   }
@@ -74,7 +76,7 @@ function openDialog(row) {
   if (row) {
     editing.value = { ...row }
   } else {
-    editing.value = { id: null, name: '', description: '', color: '#3b82f6' }
+    editing.value = { id: null, name: '', description: '', color: nextColor(list.value.map(r => r.color)) }
   }
   dialogVisible.value = true
 }
@@ -88,7 +90,7 @@ async function doSave() {
     type: props.type,
     name: editing.value.name,
     description: editing.value.description || '',
-    color: editing.value.color || '#3b82f6'
+    color: editing.value.color || hashColor(editing.value.name)
   }
   if (editing.value.id) {
     await http.put(`/world-view/${editing.value.id}`, body)

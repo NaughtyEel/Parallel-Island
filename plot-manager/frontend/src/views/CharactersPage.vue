@@ -96,20 +96,22 @@ import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import { hashColor, nextColor, normalizeColor } from '../utils/palette'
 import CharacterGraph from '../components/CharacterGraph.vue'
 
 const chars = ref([])
 const selected = ref(null)
 const relations = ref([])
 const dialogVisible = ref(false)
-const editing = ref({ id: null, name: '', backgroundStory: '', color: '#3b82f6' })
+const editing = ref({ id: null, name: '', backgroundStory: '', color: '' })
 
 const relDialogVisible = ref(false)
 const relForm = ref({ characterId: null, relatedCharacterId: null, relationType: '', description: '' })
 const relTargetName = ref('')
 
 async function load() {
-  chars.value = await http.get('/character') || []
+  const rows = await http.get('/character') || []
+  chars.value = rows.map(normalizeColor)
 }
 
 async function selectChar(c) {
@@ -159,7 +161,7 @@ function openDialog(row) {
   if (row) {
     editing.value = { ...row }
   } else {
-    editing.value = { id: null, name: '', backgroundStory: '', color: '#3b82f6' }
+    editing.value = { id: null, name: '', backgroundStory: '', color: nextColor(chars.value.map(c => c.color)) }
   }
   dialogVisible.value = true
 }
@@ -172,6 +174,7 @@ async function doSave() {
   if (editing.value.id) {
     await http.put(`/character/${editing.value.id}`, editing.value)
   } else {
+    if (!editing.value.color) editing.value.color = hashColor(editing.value.name)
     await http.post('/character', editing.value)
   }
   ElMessage.success('保存成功')

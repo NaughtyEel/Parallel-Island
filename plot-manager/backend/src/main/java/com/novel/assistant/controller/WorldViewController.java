@@ -1,5 +1,6 @@
 package com.novel.assistant.controller;
 
+import com.novel.assistant.config.ColorPalette;
 import com.novel.assistant.dto.NotFoundException;
 import com.novel.assistant.dto.Result;
 import com.novel.assistant.entity.WorldView;
@@ -44,9 +45,7 @@ public class WorldViewController {
     @PostMapping
     public Result<WorldView> create(@RequestBody WorldView body) {
         body.setId(null);
-        if (body.getColor() == null || body.getColor().isBlank()) {
-            body.setColor("#3b82f6");
-        }
+        body.setColor(ColorPalette.normalize(body.getColor(), body.getName(), null));
         if (body.getDescription() == null) {
             body.setDescription("");
         }
