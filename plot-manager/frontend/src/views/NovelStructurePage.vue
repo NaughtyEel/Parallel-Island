@@ -947,6 +947,71 @@ async function computeOverlay(flat) {
     }
   })
 
+  // 1.5 大段落命名框：右上角齿轮 + 整框可点，用来修改名称
+  try {
+    const actors = Array.from(svg.querySelectorAll('rect.actor'))
+    if (actors.length) {
+      const ys = actors.map(r => parseFloat(r.getAttribute('y')))
+      const minY = Math.min(...ys)
+      const tops = actors
+        .filter(r => Math.abs(parseFloat(r.getAttribute('y')) - minY) < 1)
+        .sort((a, b) => parseFloat(a.getAttribute('x')) - parseFloat(b.getAttribute('x')))
+      const ordered = sortedSections.value
+      tops.forEach((rect, i) => {
+        const sec = ordered[i]
+        if (!sec) return
+        const rx = parseFloat(rect.getAttribute('x'))
+        const rw = parseFloat(rect.getAttribute('width'))
+        const ry = parseFloat(rect.getAttribute('y'))
+        const rh = parseFloat(rect.getAttribute('height'))
+
+        // 整个命名框可点：改名称
+        rect.style.cursor = 'pointer'
+        rect.onclick = (ev) => {
+          ev.stopPropagation()
+          if (hasPanned) return
+          editSection(sec)
+        }
+
+        // 右上角淡蓝描边齿轮
+        const cx = rx + rw - 11
+        const cy = ry + 11
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+        g.setAttribute('class', 'overlay-elem section-gear')
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        circle.setAttribute('cx', cx)
+        circle.setAttribute('cy', cy)
+        circle.setAttribute('r', '9')
+        circle.setAttribute('fill', '#eff6ff')
+        circle.setAttribute('stroke', '#38bdf8')
+        circle.setAttribute('stroke-width', '1.2')
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+        icon.setAttribute('x', cx)
+        icon.setAttribute('y', cy + 4)
+        icon.setAttribute('text-anchor', 'middle')
+        icon.setAttribute('font-size', '11')
+        icon.setAttribute('fill', '#0284c7')
+        icon.textContent = '⚙'
+        g.appendChild(circle)
+        g.appendChild(icon)
+        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        hit.setAttribute('cx', cx)
+        hit.setAttribute('cy', cy)
+        hit.setAttribute('r', '11')
+        hit.setAttribute('fill', 'transparent')
+        g.appendChild(hit)
+        g.onclick = (ev) => {
+          ev.stopPropagation()
+          if (hasPanned) return
+          editSection(sec)
+        }
+        svg.appendChild(g)
+      })
+    }
+  } catch (e) {
+    console.warn('section gear render failed', e)
+  }
+
   // 2. 绘制地点框（按大段落分组，连续相同地点）
   const secs = [...sections.value].sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
   secs.forEach((sec, si) => {
@@ -1386,6 +1451,11 @@ onUnmounted(() => {
   document.removeEventListener('mouseup', onPanEnd)
 })
 </script>
+
+<style>
+.section-gear circle { transition: fill 0.15s ease; }
+.section-gear:hover circle { fill: #dbeafe; }
+</style>
 
 <style scoped>
 .page { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: linear-gradient(135deg, #f0f4f9 0%, #d9e2ed 100%); }
