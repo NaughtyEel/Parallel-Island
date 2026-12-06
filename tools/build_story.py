@@ -54,7 +54,7 @@ line("茜师傅", "都别感慨了，先把器材搬进去！合奏只剩两天�
 choice("器材堆在门口。你决定先帮谁？", [
     {"text": "帮后备箱搬音箱", "goto": "a1", "aff": {"leila": 2}},
     {"text": "陪洋洋调试新琴", "goto": "a2", "aff": {"yangyang": 2}},
-    {"text": "和吉娘姐对一遍谱子", "goto": "a3", "aff": {"jiaoguan": 2}},
+    {"text": "和吉他娘对一遍谱子", "goto": "a3", "aff": {"jiaoguan": 2}},
 ])
 
 label("a1")
@@ -74,16 +74,16 @@ nodes.append({"type": "jump", "goto": "after_choice_a"})
 
 label("a3")
 stage(chars=[{"id":"jiaoguan","slot":"center"}])
-line("吉娘姐", "你来得正好。第三段的转调我改了两版，你更喜欢哪一版？", "jiaoguan")
+line("吉他娘", "你来得正好。第三段的转调我改了两版，你更喜欢哪一版？", "jiaoguan")
 line("旁白", "她把谱子摊在桌上，用笔点着那两行音。你忽然发现，她讲这些的时候，眼睛很亮。")
-line("吉娘姐", "选不出来也没关系。排练的时候，耳朵会替你选。", "jiaoguan")
+line("吉他娘", "选不出来也没关系。排练的时候，耳朵会替你选。", "jiaoguan")
 nodes.append({"type": "jump", "goto": "after_choice_a"})
 
 label("after_choice_a")
 stage(chars=[])
 line("旁白", "下午，琴声在别墅里绕来绕去。有人在楼上练solo，有人在厨房煮面，有人在露台上睡着了。")
 stage(chars=[{"id":"jiaoguan","slot":"left"},{"id":"aja","slot":"center"},{"id":"laoj","slot":"right"}])
-line("吉娘姐", "这一段，我按大家的水平拆成了三个声部。谁跟不上就降八度，别硬撑。", "jiaoguan")
+line("吉他娘", "这一段，我按大家的水平拆成了三个声部。谁跟不上就降八度，别硬撑。", "jiaoguan")
 line("副驾驶", "这个编曲……你确定不是想让我们集体翻车？", "aja")
 line("牢 J", "别吵，先弹一遍。弹完再吵。", "laoj")
 
@@ -101,7 +101,7 @@ line("茜师傅", "明天上午最后合一遍，下午录视频。谁要是拖�
 choice("晚饭的位子只剩三个。你坐在谁旁边？", [
     {"text": "后备箱旁边（她刚烤好鸡架）", "goto": "b1", "aff": {"leila": 2}},
     {"text": "洋洋旁边（她带了香槟）", "goto": "b2", "aff": {"yangyang": 2}},
-    {"text": "吉娘姐旁边（她想聊编曲）", "goto": "b3", "aff": {"jiaoguan": 2}},
+    {"text": "吉他娘旁边（她想聊编曲）", "goto": "b3", "aff": {"jiaoguan": 2}},
 ])
 label("b1")
 line("后备箱", "（她把鸡架往你这边推了推）……吃啊。看着我干嘛。", "leila")
@@ -110,7 +110,7 @@ label("b2")
 line("洋洋", "这瓶不算贵，也就四位数。来，敬这座岛。", "yangyang")
 nodes.append({"type":"jump","goto":"after_b"})
 label("b3")
-line("吉娘姐", "你听这一段，如果换成人声，会不会更好？", "jiaoguan")
+line("吉他娘", "你听这一段，如果换成人声，会不会更好？", "jiaoguan")
 nodes.append({"type":"jump","goto":"after_b"})
 
 label("after_b")
@@ -131,7 +131,7 @@ line("旁白", "6.5 级。吊灯在晃，餐具从桌上滑下去，墙皮簌簌
 line("旁白", "天空和海面同时变红。不是晚霞的红，是某种更深的、会流动的红。")
 stage(chars=[{"id":"leila","slot":"left"},{"id":"jiaoguan","slot":"right"}])
 line("后备箱", "抓住桌子！别站在玻璃旁边！", "leila")
-line("吉娘姐", "所有人到一楼大厅集合！少一个都不行！", "jiaoguan")
+line("吉他娘", "所有人到一楼大厅集合！少一个都不行！", "jiaoguan")
 line("旁白", "耳鸣。恶心。视线在抖。你扶着墙，感觉整座岛像是被谁轻轻提起来，又放下。")
 death(["leila", "yangyang", "moqie", "wanjiang"], "等到震动停下，{victim}没有出来。")
 line("旁白", "她的房间门虚掩着。人倒在床边，后脑有一处钝器伤。")
@@ -140,7 +140,7 @@ line("旁白", "没有人尖叫。所有人只是看着，像在等一个不会�
 branch("b_after_quake", "震后 · 第一具尸体")
 
 stage(chars=[{"id":"jiaoguan","slot":"center"}])
-line("吉娘姐", "都别碰任何东西。从现在开始，谁离开我的视线，我就当谁是凶手。", "jiaoguan")
+line("吉他娘", "都别碰任何东西。从现在开始，谁离开我的视线，我就当谁是凶手。", "jiaoguan")
 stage(chars=[{"id":"qianshi","slot":"left"},{"id":"laoj","slot":"right"}])
 line("茜师傅", "电话打不通。网络也断了。整个岛，像是从地图上被撕下来了。", "qianshi")
 line("牢 J", "先别慌。岛上就这么些人，事情总能查清楚。", "laoj")
@@ -163,11 +163,11 @@ ending("bad_all", "坏结局 · 全灭", "你看着自己的手，觉得它们�
 
 label("investigate")
 stage(chars=[{"id":"jiaoguan","slot":"center"}])
-line("吉娘姐", "先查动机。谁和她有过节，谁知道她的房间在哪，谁知道她的乐器在哪。", "jiaoguan")
+line("吉他娘", "先查动机。谁和她有过节，谁知道她的房间在哪，谁知道她的乐器在哪。", "jiaoguan")
 line("旁白", "你们把所有人聚在大厅，一个一个问话。")
 line("旁白", "有人哭，有人沉默，有人说着说着突然笑起来——笑得很短，像被掐断。")
 line("旁白", "午夜，第二具尸体出现了。")
-nodes.append({"type":"death_fixed","char":"jiaoguan","text":"吉娘姐被自己的乐器连接线勒死在排练厅。她的手里攥着一页谱子，上面只有四个字：「别相信海。」"})
+nodes.append({"type":"death_fixed","char":"jiaoguan","text":"吉他娘被自己的乐器连接线勒死在排练厅。她的手里攥着一页谱子，上面只有四个字：「别相信海。」"})
 line("旁白", "你跪在她身边，指尖发抖。")
 line("旁白", "然后你听见了那个声音。不是从空气里来的，是从你的骨头里。")
 line("旁白", "「观测对象：编号仍未收敛。开始回溯。」")

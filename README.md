@@ -84,7 +84,7 @@ Donglai/
 
 ## 角色表（12 岛上 + 8 群聊）
 
-- **岛上 12 人**：后备箱（leila）、洋洋（yangyang）、吉娘姐（jiaoguan）、茜师傅（qianshi）、
+- **岛上 12 人**：后备箱（leila）、洋洋（yangyang）、吉他娘（jiaoguan）、茜师傅（qianshi）、
   牢J（laoj）、東清（dongqing）、八级大狂风（kuangfeng）、副驾驶（aja）、小万（wanjiang）、
   希腊奶（nianai）、汉灵帝（lingdi）、莫邪（moqie）。
 - **群聊 8 人**（只在对话框出场，无立绘）：狗王（gouwang）、副驾驶回应了你的消息（tongzhi）、

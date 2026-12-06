@@ -4,7 +4,7 @@
   {"id": "wanjiang", "name": "小万", "type": "萝莉·氪金妖精", "color": "#f39ab6", "on_island": true, "role": "support"},
   {"id": "kuangfeng", "name": "八级大狂风", "type": "大姐姐·中二和风", "color": "#c25a5a", "on_island": true, "role": "suspect"},
   {"id": "yangyang", "name": "洋洋", "type": "男娘·富家千金", "color": "#e6cf9a", "on_island": true, "role": "romance"},
-  {"id": "jiaoguan", "name": "吉娘姐", "type": "大姐姐·知性", "color": "#7f9bc4", "on_island": true, "role": "romance"},
+  {"id": "jiaoguan", "name": "吉他娘", "type": "大姐姐·知性", "color": "#7f9bc4", "on_island": true, "role": "romance"},
   {"id": "tongzhi", "name": "副驾驶回应了你的消息", "type": "无口少女", "color": "#c9d2d8", "on_island": false, "role": "cameo"},
   {"id": "jjiang", "name": "8J", "type": "假小子·微胖", "color": "#a8b06a", "on_island": false, "role": "cameo"},
   {"id": "gouwang", "name": "狗王", "type": "萝莉·乐队", "color": "#d86b6b", "on_island": false, "role": "cameo"},
