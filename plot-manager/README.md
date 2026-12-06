@@ -1,20 +1,6 @@
-# 剧情管理器 (Plot Manager)
+# 小说编写助手 (Novel Assistant)
 
-> 本目录是 [Parallel-Island](https://github.com/NaughtyEel/Parallel-Island) 仓库内的独立子项目：
-> 一个本地运行的网文/剧情大纲管理工具，与本仓库的 Godot 游戏本体互不依赖，
-> 只共享 `data/`、`docs/` 里的世界观与设定素材（可手工对照录入）。
-
-一款本地运行的剧情编写辅助工具，采用 **Java (Spring Boot) + Vue 3 + SQLite** 技术栈，浏览器访问无需登录。
-
-## 叙事层级
-
-```
-作品 work → 部 novel_part → 卷 novel_volume → 大段落 novel_section → 片段 novel_segment
-```
-
-- 作品可改名、写大致简介，界面常显「最后更新时间」（该作品下任何改动都会刷新）
-- 大段落 = 一段大剧情，是时序图里的一列
-- 片段 = 最小剧情单元，之后可按字数归纳成章节
+一款本地运行的小说编写辅助工具，采用 **Java (Spring Boot) + Vue 3 + SQLite** 技术栈，浏览器访问无需登录。
 
 ## 功能概览
 
@@ -27,7 +13,7 @@
 四大分类管理，每条包含名称、详细描述、颜色标识：
 - 时间线管理
 - 地理信息管理（颜色用于时序图地点框背景）
-- 人文管理
+- 人文以及世界观背景设定
 - 天文与环境管理
 
 ### 2. 人物构建
@@ -72,9 +58,8 @@
 ### 1. 启动后端服务
 
 ```bash
-cd plot-manager/backend
-mvn spring-boot:run
-# 如果本机没把 maven 装到 PATH，用它自带的完整路径即可
+cd /Users/yangyufei/Downloads/小说/novel-assistant/backend
+/Users/yangyufei/apache-maven-3.9.16/bin/mvn spring-boot:run
 ```
 
 - 服务端口：**8080**
@@ -84,7 +69,7 @@ mvn spring-boot:run
 ### 2. 启动前端开发服务器
 
 ```bash
-cd plot-manager/frontend
+cd /Users/yangyufei/Downloads/小说/novel-assistant/frontend
 npm install   # 首次运行需要安装依赖
 npm run dev
 ```

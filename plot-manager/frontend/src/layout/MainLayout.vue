@@ -3,7 +3,7 @@
     <aside class="sidebar">
       <div class="logo-wrap">
         <div class="logo-circle">
-          <img src="/logo.gif" alt="logo" class="logo-img" />
+          <img :src="`${baseUrl}logo.gif`" alt="logo" class="logo-img" />
         </div>
       </div>
       <el-menu
@@ -19,7 +19,7 @@
           </template>
           <el-menu-item index="/world/timeline">时间线管理</el-menu-item>
           <el-menu-item index="/world/geography">地理信息管理</el-menu-item>
-          <el-menu-item index="/world/humanity">人文管理</el-menu-item>
+          <el-menu-item index="/world/humanity" class="long-label">人文以及世界观背景设定</el-menu-item>
           <el-menu-item index="/world/astronomy">天文与环境管理</el-menu-item>
         </el-sub-menu>
 
@@ -47,6 +47,7 @@ import { useRoute } from 'vue-router'
 import { MapLocation, User, Document } from '@element-plus/icons-vue'
 
 const route = useRoute()
+const baseUrl = import.meta.env.BASE_URL
 const activeMenu = computed(() => route.path)
 </script>
 
@@ -135,6 +136,13 @@ const activeMenu = computed(() => route.path)
 }
 .side-menu :deep(.el-sub-menu .el-menu-item) {
   padding-left: 52px !important;
+}
+/* 长标题（如“人文以及世界观背景设定”）缩进与字号收一点，避免撑破胶囊底 */
+.side-menu :deep(.el-menu-item.long-label) {
+  padding-left: 34px !important;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .center {
   flex: 1;
