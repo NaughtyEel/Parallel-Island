@@ -33,6 +33,8 @@
           <span>小说结构管理</span>
         </el-menu-item>
       </el-menu>
+
+      <AccountPanel />
     </aside>
 
     <section class="center">
@@ -45,6 +47,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { MapLocation, User, Document } from '@element-plus/icons-vue'
+import AccountPanel from '../components/AccountPanel.vue'
 
 const route = useRoute()
 const baseUrl = import.meta.env.BASE_URL

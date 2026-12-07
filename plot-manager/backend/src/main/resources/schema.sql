@@ -113,3 +113,20 @@ CREATE TABLE IF NOT EXISTS segment_relation (
   FOREIGN KEY (from_segment_id) REFERENCES novel_segment(id),
   FOREIGN KEY (to_segment_id) REFERENCES novel_segment(id)
 );
+
+-- 登录账号（游客不入库：没带令牌的请求按只读处理）
+CREATE TABLE IF NOT EXISTS app_user (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at INTEGER
+);
+
+-- 登录令牌：一个账号可有多条，对应多设备同时在线
+CREATE TABLE IF NOT EXISTS auth_token (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_at INTEGER,
+  last_used_at INTEGER
+);
