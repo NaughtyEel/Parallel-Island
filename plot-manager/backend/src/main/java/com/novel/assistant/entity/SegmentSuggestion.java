@@ -31,9 +31,13 @@ public class SegmentSuggestion {
     @Column(name = "created_at")
     private Long createdAt;
 
-    /** 0 = 待看，1 = 已处理 */
+    /** 兼容旧字段，不再使用 */
     @Column(name = "resolved")
     private Integer resolved = 0;
+
+    /** 0 = 待看，1 = 采纳，2 = 驳回 */
+    @Column(name = "status")
+    private Integer status = 0;
 
     public Long getId() {
         return id;
@@ -73,6 +77,14 @@ public class SegmentSuggestion {
 
     public void setCreatedAt(Long createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 
     public Integer getResolved() {

@@ -116,6 +116,7 @@
         <span>
           片段建议
           <span v-if="suggestions.length" class="sug-count">（{{ suggestions.length }}）</span>
+          <span v-if="pendingCount" class="sug-pending">待看 {{ pendingCount }}</span>
         </span>
         <span class="sug-toggle">{{ sugOpen ? '收起' : '展开' }}</span>
       </div>
@@ -123,19 +124,24 @@
       <div v-if="!sugOpen && suggestions.length" class="sug-preview" @click="sugOpen = true">
         <span class="sug-author">{{ suggestions[0].author }}：</span>{{ suggestions[0].content }}
       </div>
+      <div v-if="!sugOpen && pendingCount" class="sug-sub">
+        还有 {{ pendingCount }} 条待看，点上方展开
+      </div>
 
       <div v-if="sugOpen" class="sug-list">
         <div v-for="s in suggestions" :key="s.id" class="sug-item" :class="{ resolved: s.resolved }">
           <div class="sug-meta">
             <span class="sug-author">{{ s.author }}</span>
             <span class="sug-time">{{ formatTime(s.createdAt) }}</span>
-            <span v-if="s.resolved" class="sug-tag">已处理</span>
+            <span v-if="statusOf(s) === 1" class="sug-tag accepted">已采纳</span>
+            <span v-else-if="statusOf(s) === 2" class="sug-tag rejected">已驳回</span>
+            <span v-else class="sug-tag pending">待看</span>
           </div>
           <div class="sug-content">{{ s.content }}</div>
           <div v-if="!isGuest" class="sug-ops">
-            <el-button size="small" text @click="toggleResolved(s)">
-              {{ s.resolved ? '标回待看' : '标记已处理' }}
-            </el-button>
+            <el-button size="small" text type="success" @click="setStatus(s, 1)">采纳</el-button>
+            <el-button size="small" text type="warning" @click="setStatus(s, 2)">驳回</el-button>
+            <el-button size="small" text @click="setStatus(s, 0)">标回待看</el-button>
             <el-button size="small" text type="danger" @click="removeSuggestion(s)">删除</el-button>
           </div>
         </div>
@@ -165,7 +171,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { Plus, Top, Bottom, Loading } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
@@ -173,6 +179,7 @@ import { isGuest } from '../store/auth'
 
 const props = defineProps({
   segmentId: { type: Number, default: null },
+  expandSuggestions: { type: Boolean, default: false },
   geoList: { type: Array, default: () => [] },
   totalOrder: { type: Number, default: 0 }
 })
@@ -227,10 +234,17 @@ async function submitSuggestion() {
   }
 }
 
-async function toggleResolved(s) {
+function statusOf(s) {
+  return typeof s.status === 'number' ? s.status : (s.resolved ? 1 : 0)
+}
+
+const pendingCount = computed(() => suggestions.value.filter(s => statusOf(s) === 0).length)
+
+async function setStatus(s, status) {
   try {
-    await http.put(`/suggestion/${s.id}`, { resolved: s.resolved ? 0 : 1 })
+    await http.put(`/suggestion/${s.id}`, { status })
     await loadSuggestions()
+    ElMessage.success(status === 1 ? '已采纳' : status === 2 ? '已驳回' : '已标回待看')
   } catch (e) {
     ElMessage.error('操作失败：' + (e?.message || e))
   }
@@ -357,7 +371,7 @@ async function removeChar(id) {
 
 watch(() => props.segmentId, () => {
   load()
-  sugOpen.value = false
+  sugOpen.value = !!props.expandSuggestions
 })
 onMounted(async () => {
   // 游客没有这两个接口的权限，跳过即可；片段自带的关联信息仍在详情里
@@ -446,6 +460,11 @@ onMounted(async () => {
   font-size: 10.5px; color: #15803d; background: rgba(21, 128, 61, 0.1);
   border-radius: 4px; padding: 0 5px;
 }
+.sug-tag.pending { color: #b45309; background: rgba(180, 83, 9, 0.1); }
+.sug-tag.accepted { color: #15803d; background: rgba(21, 128, 61, 0.1); }
+.sug-tag.rejected { color: #b91c1c; background: rgba(185, 28, 28, 0.1); }
+.sug-pending { font-size: 11px; color: #b45309; margin-left: 6px; font-weight: 400; }
+.sug-sub { font-size: 11.5px; color: #9ca3af; }
 .sug-content { font-size: 12.5px; color: #3d4f63; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .sug-ops { display: flex; justify-content: flex-end; gap: 4px; }
 .sug-form { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed rgba(180,195,215,0.5); padding-top: 8px; }

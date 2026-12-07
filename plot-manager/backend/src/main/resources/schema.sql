@@ -138,5 +138,6 @@ CREATE TABLE IF NOT EXISTS segment_suggestion (
   content TEXT NOT NULL,
   author TEXT DEFAULT '游客',
   created_at INTEGER,
-  resolved INTEGER DEFAULT 0
+  resolved INTEGER DEFAULT 0,
+  status INTEGER DEFAULT 0
 );

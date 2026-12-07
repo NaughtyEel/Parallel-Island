@@ -24,6 +24,14 @@ public class WorkSchemaMigration implements ApplicationRunner {
         if (!columnExists("novel_part", "work_id")) {
             jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN work_id INTEGER");
         }
+        // 片段建议的状态：0 待看 / 1 采纳 / 2 驳回（老库由 resolved 回填）
+        if (!columnExists("segment_suggestion", "status")) {
+            jdbcTemplate.execute(
+                    "ALTER TABLE segment_suggestion ADD COLUMN status INTEGER DEFAULT 0");
+            jdbcTemplate.update(
+                    "UPDATE segment_suggestion SET status = CASE WHEN resolved = 1 THEN 1 ELSE 0 END");
+        }
+
         if (!columnExists("novel_part", "volume_enabled")) {
             jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN volume_enabled INTEGER DEFAULT 1");
             jdbcTemplate.update("UPDATE novel_part SET volume_enabled = 1 WHERE volume_enabled IS NULL");

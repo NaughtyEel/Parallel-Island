@@ -75,6 +75,15 @@
           <el-button size="small" type="primary" :icon="Plus" :disabled="isGuest" @click="addSegment">添加</el-button>
           <el-button size="small" :icon="Connection" :disabled="isGuest" @click="openRelationDialog()">联系</el-button>
         </div>
+        <template v-if="!isGuest">
+          <div class="action-divider"></div>
+          <div class="action-group">
+            <span class="group-label">投稿</span>
+            <el-button size="small" :icon="ChatDotRound" @click="openTodo">
+              待办<span v-if="todoPending" class="todo-badge">{{ todoPending }}</span>
+            </el-button>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -117,8 +126,36 @@
         @deleted="onPanelDeleted"
         @move-order="onMoveOrder"
         @open-editor="openSegmentEditor"
+        :expand-suggestions="expandSuggestions"
       />
     </div>
+
+    <!-- 投稿待办抽屉 -->
+    <el-drawer v-model="todoVisible" title="投稿待办" size="560px">
+      <div v-if="todoLoading" class="todo-empty">加载中…</div>
+      <div v-else-if="!todoRows.length" class="todo-empty">还没有投稿</div>
+      <div v-else class="todo-list">
+        <div
+          v-for="row in todoRows"
+          :key="row.segmentId"
+          class="todo-row"
+          @click="jumpToSegment(row.segmentId)"
+        >
+          <div class="todo-head">
+            <span class="todo-seg">{{ row.segmentTitle }}</span>
+            <span class="todo-sec">{{ row.sectionTitle }}</span>
+          </div>
+          <div class="todo-badges">
+            <span v-if="row.pending" class="todo-badge-chip pending">待看 {{ row.pending }}</span>
+            <span v-if="row.accepted" class="todo-badge-chip accepted">采纳 {{ row.accepted }}</span>
+            <span v-if="row.rejected" class="todo-badge-chip rejected">驳回 {{ row.rejected }}</span>
+          </div>
+          <div class="todo-latest">
+            <span class="todo-author">{{ row.latestAuthor }}：</span>{{ row.latestContent }}
+          </div>
+        </div>
+      </div>
+    </el-drawer>
 
     <!-- 片段大窗口编辑器 -->
     <SegmentEditorDialog
@@ -260,7 +297,7 @@
 
 <script setup>
 import { ref, reactive, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
-import { Plus, Minus, Connection, Warning, Aim } from '@element-plus/icons-vue'
+import { Plus, Minus, Connection, Warning, Aim, ChatDotRound } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import mermaid from 'mermaid'
 import http from '../api'
@@ -569,6 +606,7 @@ async function loadParts(reset = false) {
 
 async function onPartChange() {
   selectedSegmentId.value = null
+  if (!isGuest.value) loadTodo()
   const oldVolumeId = currentVolumeId.value
   currentVolumeId.value = null
   timeline.value = await http.get(`/novel/part/${currentPartId.value}/timeline`)
@@ -1440,6 +1478,42 @@ async function deleteSegment(id) {
   await loadTimeline()
 }
 
+// ---- 投稿待办 ----
+const todoVisible = ref(false)
+const todoLoading = ref(false)
+const todoRows = ref([])
+const expandSuggestions = ref(false)
+
+const todoPending = computed(() =>
+  todoRows.value.reduce((sum, r) => sum + (r.pending || 0), 0))
+
+async function loadTodo() {
+  if (isGuest.value || !currentPartId.value) { todoRows.value = []; return }
+  try {
+    todoRows.value = await http.get('/suggestion/summary', {
+      params: { partId: currentPartId.value }
+    }) || []
+  } catch (e) {
+    todoRows.value = []
+  }
+}
+
+async function openTodo() {
+  todoVisible.value = true
+  todoLoading.value = true
+  try {
+    await loadTodo()
+  } finally {
+    todoLoading.value = false
+  }
+}
+
+function jumpToSegment(segmentId) {
+  expandSuggestions.value = true
+  selectedSegmentId.value = segmentId
+  todoVisible.value = false
+}
+
 const editorVisible = ref(false)
 const editorSegmentId = ref(null)
 function openSegmentEditor(segmentId) {
@@ -1553,6 +1627,7 @@ async function deleteRelation() {
 async function onAuthChanged() {
   // 登录/退出后按新权限重绘画布（齿轮只在可编辑时出现），并补/清地点数据
   await loadGeoList()
+  await loadTodo()
   if (currentPartId.value) refreshTimelineData()
 }
 
@@ -1816,6 +1891,33 @@ onUnmounted(() => {
 .overlay polygon { pointer-events: auto; }
 .part-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .part-dialog-tip { font-size: 12px; color: #7a8aa0; line-height: 1.6; margin-bottom: 10px; }
+.todo-badge {
+  display: inline-block; min-width: 16px; margin-left: 4px; padding: 0 4px;
+  font-size: 11px; line-height: 16px; color: #fff; background: #e6a23c;
+  border-radius: 8px;
+}
+.todo-empty { font-size: 13px; color: #9ca3af; text-align: center; padding: 40px 0; }
+.todo-list { display: flex; flex-direction: column; gap: 10px; }
+.todo-row {
+  border: 1px solid #e3ebf5; border-radius: 10px; padding: 10px 12px;
+  background: #fbfdff; cursor: pointer; transition: all 0.15s;
+}
+.todo-row:hover { border-color: #5b8def; box-shadow: 0 2px 10px rgba(91, 141, 239, 0.12); }
+.todo-head { display: flex; align-items: baseline; gap: 8px; }
+.todo-seg { font-size: 13.5px; font-weight: 700; color: #1e3a5f; }
+.todo-sec { font-size: 11.5px; color: #8a9ab0; }
+.todo-badges { display: flex; gap: 6px; margin-top: 6px; }
+.todo-badge-chip {
+  font-size: 11px; border-radius: 4px; padding: 1px 6px;
+}
+.todo-badge-chip.pending { color: #b45309; background: rgba(180, 83, 9, 0.1); }
+.todo-badge-chip.accepted { color: #15803d; background: rgba(21, 128, 61, 0.1); }
+.todo-badge-chip.rejected { color: #b91c1c; background: rgba(185, 28, 28, 0.1); }
+.todo-latest {
+  margin-top: 6px; font-size: 12px; color: #5a6a7e; line-height: 1.6;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.todo-author { color: #3d6fd6; font-weight: 600; }
 .part-switch { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .part-switch-label { font-size: 12px; color: #5a6a7e; }
 </style>
