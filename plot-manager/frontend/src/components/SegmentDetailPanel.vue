@@ -109,6 +109,54 @@
         <div v-if="!segment.characters?.length" class="empty-tip">从上方弹出列表拖拽到此处</div>
       </div>
     </div>
+
+    <!-- 片段建议（投稿）：默认缩略，点开看全部 -->
+    <div class="assoc-block sug-block">
+      <div class="assoc-head sug-head" @click="sugOpen = !sugOpen">
+        <span>
+          片段建议
+          <span v-if="suggestions.length" class="sug-count">（{{ suggestions.length }}）</span>
+        </span>
+        <span class="sug-toggle">{{ sugOpen ? '收起' : '展开' }}</span>
+      </div>
+
+      <div v-if="!sugOpen && suggestions.length" class="sug-preview" @click="sugOpen = true">
+        <span class="sug-author">{{ suggestions[0].author }}：</span>{{ suggestions[0].content }}
+      </div>
+
+      <div v-if="sugOpen" class="sug-list">
+        <div v-for="s in suggestions" :key="s.id" class="sug-item" :class="{ resolved: s.resolved }">
+          <div class="sug-meta">
+            <span class="sug-author">{{ s.author }}</span>
+            <span class="sug-time">{{ formatTime(s.createdAt) }}</span>
+            <span v-if="s.resolved" class="sug-tag">已处理</span>
+          </div>
+          <div class="sug-content">{{ s.content }}</div>
+          <div v-if="!isGuest" class="sug-ops">
+            <el-button size="small" text @click="toggleResolved(s)">
+              {{ s.resolved ? '标回待看' : '标记已处理' }}
+            </el-button>
+            <el-button size="small" text type="danger" @click="removeSuggestion(s)">删除</el-button>
+          </div>
+        </div>
+        <div v-if="!suggestions.length" class="empty-tip">还没有建议</div>
+      </div>
+
+      <div class="sug-form">
+        <el-input v-model="sugAuthor" size="small" placeholder="你的昵称（可留空）" class="sug-author-input" />
+        <el-input
+          v-model="sugContent"
+          type="textarea"
+          :rows="3"
+          resize="none"
+          placeholder="对这一段的建议：补写、改设定、换节奏都行"
+        />
+        <div class="sug-form-ops">
+          <span class="sug-hint">游客也能提交，登录后可处理</span>
+          <el-button size="small" type="primary" :loading="sugSubmitting" @click="submitSuggestion">提交建议</el-button>
+        </div>
+      </div>
+    </div>
   </aside>
 
   <aside class="detail-panel empty" v-else>
@@ -131,6 +179,72 @@ const props = defineProps({
 const emit = defineEmits(['changed', 'deleted', 'moveOrder', 'open-editor'])
 
 const segment = ref(null)
+
+// ---- 片段建议 ----
+const suggestions = ref([])
+const sugOpen = ref(false)
+const sugContent = ref('')
+const sugAuthor = ref(localStorage.getItem('plot.sugAuthor') || '')
+const sugSubmitting = ref(false)
+
+function formatTime(ts) {
+  if (!ts) return ''
+  const d = new Date(Number(ts))
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+async function loadSuggestions() {
+  if (!props.segmentId) { suggestions.value = []; return }
+  try {
+    suggestions.value = await http.get(`/segment/${props.segmentId}/suggestions`) || []
+  } catch (e) {
+    suggestions.value = []
+  }
+}
+
+async function submitSuggestion() {
+  if (!sugContent.value.trim()) {
+    ElMessage.warning('先写点内容再提交')
+    return
+  }
+  if (!props.segmentId) return
+  sugSubmitting.value = true
+  try {
+    localStorage.setItem('plot.sugAuthor', sugAuthor.value.trim())
+    await http.post(`/segment/${props.segmentId}/suggestion`, {
+      content: sugContent.value.trim(),
+      author: sugAuthor.value.trim()
+    })
+    sugContent.value = ''
+    await loadSuggestions()
+    sugOpen.value = true
+    ElMessage.success('已提交，感谢补充')
+  } catch (e) {
+    ElMessage.error('提交失败：' + (e?.message || e))
+  } finally {
+    sugSubmitting.value = false
+  }
+}
+
+async function toggleResolved(s) {
+  try {
+    await http.put(`/suggestion/${s.id}`, { resolved: s.resolved ? 0 : 1 })
+    await loadSuggestions()
+  } catch (e) {
+    ElMessage.error('操作失败：' + (e?.message || e))
+  }
+}
+
+async function removeSuggestion(s) {
+  try {
+    await http.delete(`/suggestion/${s.id}`)
+    await loadSuggestions()
+    ElMessage.success('已删除')
+  } catch (e) {
+    ElMessage.error('删除失败：' + (e?.message || e))
+  }
+}
 const allWorldViews = ref([])
 const allCharacters = ref([])
 const saving = ref(false)
@@ -138,6 +252,7 @@ const saving = ref(false)
 async function load() {
   if (!props.segmentId) { segment.value = null; return }
   segment.value = await http.get(`/novel/segment/${props.segmentId}`)
+  await loadSuggestions()
   await nextTick()
   initMarquee()
 }
@@ -240,7 +355,10 @@ async function removeChar(id) {
   emit('changed')
 }
 
-watch(() => props.segmentId, load)
+watch(() => props.segmentId, () => {
+  load()
+  sugOpen.value = false
+})
 onMounted(async () => {
   // 游客没有这两个接口的权限，跳过即可；片段自带的关联信息仍在详情里
   if (!isGuest.value) {
@@ -305,6 +423,35 @@ onMounted(async () => {
 .pick-item:hover { background: linear-gradient(90deg, rgba(91,141,239,0.1), transparent); }
 .empty-tip { color: #9ca3af; font-size: 12px; padding: 6px; }
 .order-control { display: flex; align-items: center; gap: 8px; }
+
+.sug-block { display: flex; flex-direction: column; gap: 8px; }
+.sug-head { cursor: pointer; user-select: none; }
+.sug-count { color: #3d6fd6; font-weight: 700; }
+.sug-toggle { font-size: 12px; font-weight: 400; color: #5b8def; }
+.sug-preview {
+  font-size: 12px; color: #5a6a7e; line-height: 1.6; cursor: pointer;
+  background: rgba(91, 141, 239, 0.06); border-radius: 6px; padding: 6px 8px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sug-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.sug-item {
+  border: 1px solid #e3ebf5; border-radius: 8px; padding: 7px 9px;
+  background: #fbfdff; display: flex; flex-direction: column; gap: 4px;
+}
+.sug-item.resolved { opacity: 0.62; background: #f6f8fb; }
+.sug-meta { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.sug-author { color: #3d6fd6; font-weight: 600; }
+.sug-time { color: #9ca3af; }
+.sug-tag {
+  font-size: 10.5px; color: #15803d; background: rgba(21, 128, 61, 0.1);
+  border-radius: 4px; padding: 0 5px;
+}
+.sug-content { font-size: 12.5px; color: #3d4f63; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+.sug-ops { display: flex; justify-content: flex-end; gap: 4px; }
+.sug-form { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed rgba(180,195,215,0.5); padding-top: 8px; }
+.sug-author-input { max-width: 180px; }
+.sug-form-ops { display: flex; align-items: center; justify-content: space-between; }
+.sug-hint { font-size: 11.5px; color: #9ca3af; }
 .order-num { font-size: 16px; font-weight: 700; color: #3d6fd6; min-width: 30px; text-align: center; }
 :deep(.el-textarea__inner), :deep(.el-input__inner) {
   background: rgba(255,255,255,0.8);

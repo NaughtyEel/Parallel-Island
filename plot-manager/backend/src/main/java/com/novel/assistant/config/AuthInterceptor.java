@@ -27,6 +27,16 @@ public class AuthInterceptor implements HandlerInterceptor {
      * 游客（未登录）可以读的范围：只有剧情结构本身。
      * 世界观、人物、素材等模块需要登录后再看。
      */
+    /** POST /api/segment/{数字}/suggestion */
+    private static final java.util.regex.Pattern SUGGESTION_POST =
+            java.util.regex.Pattern.compile("^/api/segment/\\d+/suggestion$");
+
+    private static final class SuggestionPath {
+        static boolean matches(String path, String method) {
+            return HttpMethod.POST.matches(method) && SUGGESTION_POST.matcher(path).matches();
+        }
+    }
+
     private boolean guestReadable(String path) {
         return path.startsWith("/api/auth/")
                 || path.startsWith("/api/work")
@@ -50,6 +60,11 @@ public class AuthInterceptor implements HandlerInterceptor {
 
         // 读请求：游客只放行剧情结构相关接口
         if (safe && guestReadable(path)) {
+            return true;
+        }
+
+        // 唯一的写例外：游客提交片段建议
+        if (SuggestionPath.matches(path, request.getMethod())) {
             return true;
         }
 

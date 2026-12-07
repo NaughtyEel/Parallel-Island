@@ -130,3 +130,13 @@ CREATE TABLE IF NOT EXISTS auth_token (
   created_at INTEGER,
   last_used_at INTEGER
 );
+
+-- 片段建议（投稿）：游客可提交，开发者登录后处理
+CREATE TABLE IF NOT EXISTS segment_suggestion (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  segment_id INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  author TEXT DEFAULT '游客',
+  created_at INTEGER,
+  resolved INTEGER DEFAULT 0
+);
