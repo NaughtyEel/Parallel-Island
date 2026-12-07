@@ -6,6 +6,7 @@ import com.novel.assistant.dto.Result;
 import com.novel.assistant.entity.Character;
 import com.novel.assistant.entity.CharacterRelation;
 import com.novel.assistant.repository.CharacterRelationRepository;
+import com.novel.assistant.repository.CharacterArtRepository;
 import com.novel.assistant.repository.CharacterRepository;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,11 +25,14 @@ public class CharacterController {
 
     private final CharacterRepository characterRepository;
     private final CharacterRelationRepository characterRelationRepository;
+    private final CharacterArtRepository characterArtRepository;
 
     public CharacterController(CharacterRepository characterRepository,
-                                CharacterRelationRepository characterRelationRepository) {
+                                CharacterRelationRepository characterRelationRepository,
+                                CharacterArtRepository characterArtRepository) {
         this.characterRepository = characterRepository;
         this.characterRelationRepository = characterRelationRepository;
+        this.characterArtRepository = characterArtRepository;
     }
 
     @GetMapping
@@ -68,6 +72,8 @@ public class CharacterController {
         if (!characterRepository.existsById(id)) {
             throw new NotFoundException("character not found: " + id);
         }
+        // 一并清掉该人物的设定稿与情绪图
+        characterArtRepository.deleteByCharacterId(id);
         characterRepository.deleteById(id);
         return Result.ok(null);
     }

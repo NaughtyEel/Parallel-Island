@@ -40,6 +40,8 @@
         @change="saveDetail"
       />
 
+      <CharacterArtPanel :character-id="selected.id" />
+
       <div class="graph-title">人物关联图谱（可从左侧列表拖拽人物到图谱中建立关系）</div>
       <CharacterGraph
         :current="selected"
@@ -98,6 +100,7 @@ import { ElMessage } from 'element-plus'
 import http from '../api'
 import { hashColor, nextColor, normalizeColor } from '../utils/palette'
 import CharacterGraph from '../components/CharacterGraph.vue'
+import CharacterArtPanel from '../components/CharacterArtPanel.vue'
 
 const chars = ref([])
 const selected = ref(null)

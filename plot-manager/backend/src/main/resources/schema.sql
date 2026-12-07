@@ -16,6 +16,19 @@ CREATE TABLE IF NOT EXISTS character (
   color TEXT DEFAULT '#3b82f6'
 );
 
+-- 人物美术素材：设定稿（三视图）与情绪立绘
+-- image 存 data URL 或 http(s) 地址；单独建表避免拖慢人物查询
+CREATE TABLE IF NOT EXISTS character_art (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  character_id INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  name TEXT DEFAULT '',
+  caption TEXT DEFAULT '',
+  image TEXT DEFAULT '',
+  order_num INTEGER DEFAULT 1,
+  FOREIGN KEY (character_id) REFERENCES character(id)
+);
+
 CREATE TABLE IF NOT EXISTS character_relation (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   character_id INTEGER NOT NULL,
