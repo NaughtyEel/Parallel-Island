@@ -163,6 +163,7 @@
       :segment-id="editorSegmentId"
       :sections="sections"
       :geo-list="geoList"
+      :expand-suggestions="expandSuggestions"
       @changed="reloadTimeline"
     />
 
@@ -1511,12 +1512,15 @@ async function openTodo() {
 function jumpToSegment(segmentId) {
   expandSuggestions.value = true
   selectedSegmentId.value = segmentId
+  editorSegmentId.value = segmentId
+  editorVisible.value = true
   todoVisible.value = false
 }
 
 const editorVisible = ref(false)
 const editorSegmentId = ref(null)
 function openSegmentEditor(segmentId) {
+  expandSuggestions.value = false
   editorSegmentId.value = segmentId
   editorVisible.value = true
 }

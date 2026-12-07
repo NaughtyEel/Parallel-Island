@@ -71,6 +71,39 @@
           @input="markDirty"
         />
       </div>
+
+      <!-- 片段建议：点击标题栏下拉展开，完整正文 + 审核状态 -->
+      <div class="ed-row ed-sug">
+        <div class="ed-sug-head" @click="sugOpen = !sugOpen">
+          <span class="ed-sug-title">
+            片段建议
+            <span v-if="suggestions.length" class="ed-sug-count">（{{ suggestions.length }}）</span>
+            <span v-if="pendingCount" class="ed-sug-pending">待看 {{ pendingCount }}</span>
+          </span>
+          <span class="ed-sug-toggle">{{ sugOpen ? '收起 ▲' : '展开 ▼' }}</span>
+        </div>
+
+        <div v-if="sugOpen" class="ed-sug-body">
+          <div v-if="!suggestions.length" class="ed-sug-empty">还没有建议</div>
+          <div v-for="s in suggestions" :key="s.id" class="ed-sug-item">
+            <div class="ed-sug-meta">
+              <span class="ed-sug-author">{{ s.author }}</span>
+              <span class="ed-sug-time">{{ formatTime(s.createdAt) }}</span>
+              <span v-if="statusOf(s) === 1" class="ed-sug-tag accepted">已采纳</span>
+              <span v-else-if="statusOf(s) === 2" class="ed-sug-tag rejected">已驳回</span>
+              <span v-else class="ed-sug-tag pending">待看</span>
+              <span class="ed-sug-spacer"></span>
+              <template v-if="!isGuest">
+                <el-button v-if="statusOf(s) !== 1" size="small" text type="success" @click="setStatus(s, 1)">采纳</el-button>
+                <el-button v-if="statusOf(s) !== 2" size="small" text type="warning" @click="setStatus(s, 2)">驳回</el-button>
+                <el-button v-if="statusOf(s) !== 0" size="small" text @click="setStatus(s, 0)">标回待看</el-button>
+                <el-button size="small" text type="danger" @click="removeSuggestion(s)">删除</el-button>
+              </template>
+            </div>
+            <div class="ed-sug-content">{{ s.content }}</div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 上下拖拽改变高度 -->
@@ -101,7 +134,8 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   segmentId: { type: Number, default: null },
   sections: { type: Array, default: () => [] },
-  geoList: { type: Array, default: () => [] }
+  geoList: { type: Array, default: () => [] },
+  expandSuggestions: { type: Boolean, default: false }
 })
 const emit = defineEmits(['update:modelValue', 'changed'])
 
@@ -112,6 +146,51 @@ const visible = computed({
 
 const loading = ref(false)
 const loadedId = ref(null)
+
+// ---- 片段建议 ----
+const suggestions = ref([])
+const sugOpen = ref(false)
+
+function statusOf(s) {
+  return typeof s.status === 'number' ? s.status : (s.resolved ? 1 : 0)
+}
+const pendingCount = computed(() => suggestions.value.filter(s => statusOf(s) === 0).length)
+
+function formatTime(ts) {
+  if (!ts) return ''
+  const d = new Date(Number(ts))
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+async function loadSuggestions() {
+  if (!props.segmentId) { suggestions.value = []; return }
+  try {
+    suggestions.value = await http.get(`/segment/${props.segmentId}/suggestions`) || []
+  } catch (e) {
+    suggestions.value = []
+  }
+}
+
+async function setStatus(s, status) {
+  try {
+    await http.put(`/suggestion/${s.id}`, { status })
+    await loadSuggestions()
+    ElMessage.success(status === 1 ? '已采纳' : status === 2 ? '已驳回' : '已标回待看')
+  } catch (e) {
+    ElMessage.error('操作失败：' + (e?.message || e))
+  }
+}
+
+async function removeSuggestion(s) {
+  try {
+    await http.delete(`/suggestion/${s.id}`)
+    await loadSuggestions()
+    ElMessage.success('已删除')
+  } catch (e) {
+    ElMessage.error('删除失败：' + (e?.message || e))
+  }
+}
 const saving = ref(false)
 const editing = ref(false)
 const panelHeight = ref(Math.min(720, Math.max(420, Math.round(window.innerHeight * 0.72))))
@@ -150,6 +229,7 @@ async function load() {
     lastSavedAt.value = ''
     editing.value = false
     loadedId.value = d.id
+    await loadSuggestions()
   } finally {
     loading.value = false
   }
@@ -268,6 +348,7 @@ window.addEventListener('keydown', onKeydown)
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 watch(() => props.segmentId, (v) => { if (v) load() })
+watch(() => props.expandSuggestions, (v) => { if (v) sugOpen.value = true })
 watch(() => props.modelValue, (v) => { if (v) load() })
 </script>
 
@@ -287,6 +368,27 @@ watch(() => props.modelValue, (v) => { if (v) load() })
 .ed-desc :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.75; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
+.ed-sug { flex: 0 0 auto; border-top: 1px dashed rgba(180, 195, 215, 0.55); padding-top: 8px; }
+.ed-sug-head {
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: pointer; user-select: none; padding: 2px 0;
+}
+.ed-sug-title { font-size: 13px; font-weight: 700; color: #3d4f63; }
+.ed-sug-count { color: #3d6fd6; }
+.ed-sug-pending { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: #b45309; }
+.ed-sug-toggle { font-size: 12px; color: #5b8def; }
+.ed-sug-body { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.ed-sug-empty { font-size: 12px; color: #9ca3af; padding: 6px 0; }
+.ed-sug-item { border: 1px solid #e3ebf5; border-radius: 8px; padding: 7px 9px; background: #fbfdff; }
+.ed-sug-meta { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+.ed-sug-author { color: #3d6fd6; font-weight: 600; }
+.ed-sug-time { color: #9ca3af; }
+.ed-sug-spacer { flex: 1; }
+.ed-sug-tag { font-size: 10.5px; border-radius: 4px; padding: 0 5px; }
+.ed-sug-tag.pending { color: #b45309; background: rgba(180, 83, 9, 0.1); }
+.ed-sug-tag.accepted { color: #15803d; background: rgba(21, 128, 61, 0.1); }
+.ed-sug-tag.rejected { color: #b91c1c; background: rgba(185, 28, 28, 0.1); }
+.ed-sug-content { margin-top: 4px; font-size: 12.5px; color: #3d4f63; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
 .ed-resize {
   height: 14px; margin: 2px auto -6px; width: 100%;
   display: flex; align-items: center; justify-content: center;
