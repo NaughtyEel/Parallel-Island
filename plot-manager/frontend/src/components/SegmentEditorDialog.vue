@@ -83,6 +83,28 @@
           <span class="ed-sug-toggle">{{ sugOpen ? '收起 ▲' : '展开 ▼' }}</span>
         </div>
 
+        <div v-if="sugOpen" class="ed-sug-form">
+          <el-input
+            v-model="sugAuthor"
+            size="small"
+            placeholder="你的昵称（可留空）"
+            class="ed-sug-author"
+          />
+          <el-input
+            v-model="sugContent"
+            type="textarea"
+            :rows="2"
+            resize="none"
+            placeholder="对这一段的建议：补写、改设定、换节奏都行"
+          />
+          <div class="ed-sug-actions">
+            <span class="ed-sug-hint">提交后出现在下方列表里</span>
+            <el-button size="small" type="primary" :loading="sugSubmitting" @click="submitSuggestion">
+              提交建议
+            </el-button>
+          </div>
+        </div>
+
         <div v-if="sugOpen" class="ed-sug-body">
           <div v-if="!suggestions.length" class="ed-sug-empty">还没有建议</div>
           <div v-for="s in suggestions" :key="s.id" class="ed-sug-item">
@@ -148,6 +170,9 @@ const loadedId = ref(null)
 // ---- 片段建议 ----
 const suggestions = ref([])
 const sugOpen = ref(false)
+const sugAuthor = ref(localStorage.getItem('plot.sugAuthor') || '')
+const sugContent = ref('')
+const sugSubmitting = ref(false)
 
 function statusOf(s) {
   return typeof s.status === 'number' ? s.status : (s.resolved ? 1 : 0)
@@ -167,6 +192,29 @@ async function loadSuggestions() {
     suggestions.value = await http.get(`/segment/${props.segmentId}/suggestions`) || []
   } catch (e) {
     suggestions.value = []
+  }
+}
+
+async function submitSuggestion() {
+  if (!sugContent.value.trim()) {
+    ElMessage.warning('先写点内容再提交')
+    return
+  }
+  if (!props.segmentId) return
+  sugSubmitting.value = true
+  try {
+    localStorage.setItem('plot.sugAuthor', sugAuthor.value.trim())
+    await http.post(`/segment/${props.segmentId}/suggestion`, {
+      content: sugContent.value.trim(),
+      author: sugAuthor.value.trim()
+    })
+    sugContent.value = ''
+    await loadSuggestions()
+    ElMessage.success('已提交，感谢补充')
+  } catch (e) {
+    ElMessage.error('提交失败：' + (e?.message || e))
+  } finally {
+    sugSubmitting.value = false
   }
 }
 
@@ -347,6 +395,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 watch(() => props.segmentId, (v) => { if (v) load() })
 watch(() => props.expandSuggestions, (v) => { if (v) sugOpen.value = true })
+
+// 展开建议后滚到可视区，省得手动往下翻
+watch(sugOpen, async (open) => {
+  if (!open) return
+  await nextTick()
+  const box = document.querySelector('.ed-sug')
+  if (box) box.scrollIntoView({ block: 'nearest' })
+})
 watch(() => props.modelValue, (v) => { if (v) load() })
 </script>
 
@@ -358,12 +414,15 @@ watch(() => props.modelValue, (v) => { if (v) load() })
 .ed-head-status.edit { color: #2563eb; }
 
 .ed-body { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding-right: 4px; }
+/* 各区块固定高度、不允许被压缩；只有「具体描述」吃掉剩余空间 */
+.ed-body > .ed-row { flex: 0 0 auto; }
+.ed-body > .ed-row.ed-grow { flex: 0 0 auto; }
 .ed-row { display: flex; flex-direction: column; gap: 6px; }
 .ed-row-split { flex-direction: row; gap: 16px; }
 .ed-row-split .ed-col { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ed-row.ed-grow { flex: 1; min-height: 0; }
 .ed-label { font-size: 12px; color: #5a6a7e; font-weight: 600; }
-.ed-desc :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.75; }
+.ed-desc :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.75; min-height: 190px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
 .ed-sug { flex: 0 0 auto; border-top: 1px dashed rgba(180, 195, 215, 0.55); padding-top: 8px; }
@@ -387,6 +446,14 @@ watch(() => props.modelValue, (v) => { if (v) load() })
 .ed-sug-tag.accepted { color: #15803d; background: rgba(21, 128, 61, 0.1); }
 .ed-sug-tag.rejected { color: #b91c1c; background: rgba(185, 28, 28, 0.1); }
 .ed-sug-content { margin-top: 4px; font-size: 12.5px; color: #3d4f63; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.ed-sug-form {
+  display: flex; flex-direction: column; gap: 6px;
+  border: 1px dashed #c5d0de; border-radius: 8px;
+  padding: 8px; background: #f8fbfe;
+}
+.ed-sug-author { max-width: 190px; }
+.ed-sug-actions { display: flex; align-items: center; justify-content: space-between; }
+.ed-sug-hint { font-size: 11.5px; color: #9ca3af; }
 .ed-resize {
   height: 14px; margin: 2px auto -6px; width: 100%;
   display: flex; align-items: center; justify-content: center;
