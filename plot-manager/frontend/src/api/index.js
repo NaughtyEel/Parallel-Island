@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { getToken, openLogin } from '../store/auth'
+import { getToken } from '../store/auth'
 
 // 支持部署到子路径（如 /plot/），本地开发时 BASE_URL 仍是 '/'
 const apiBase = `${import.meta.env.BASE_URL}api`.replace(/\/{2,}/g, '/')
@@ -26,10 +26,7 @@ http.interceptors.response.use(
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code === 200) return body.data
       if (body.code === 401) {
-        if (!res?.config?.suppressAuthPrompt) {
-          ElMessage.warning(body.message || '游客只能查看，请先登录')
-          openLogin()
-        }
+        ElMessage.warning(body.message || '游客只能查看，请先登录')
         return Promise.reject(new Error(body.message || 'Unauthorized'))
       }
       ElMessage.error(body.message || '请求失败')
@@ -41,10 +38,8 @@ http.interceptors.response.use(
     const status = err?.response?.status
     const msg = err?.response?.data?.message
     if (status === 401) {
-      if (!err?.config?.suppressAuthPrompt) {
-        ElMessage.warning(msg || '游客只能查看，请先登录后再修改')
-        openLogin()
-      }
+      // 只提示，不强行弹登录框：登录由用户自己点侧边栏触发
+      ElMessage.warning(msg || '游客只能查看，请先登录后再修改')
       return Promise.reject(err)
     }
     ElMessage.error(msg || err.message || '网络错误')

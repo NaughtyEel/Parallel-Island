@@ -9,7 +9,9 @@ export const currentUser = ref(null)
 export const isGuest = computed(() => !currentUser.value)
 export const loginDialogVisible = ref(false)
 
-let memoryToken = localStorage.getItem(TOKEN_KEY) || ''
+// 令牌只放在内存里：刷新页面即回到游客，登录由用户点击触发
+let memoryToken = ''
+localStorage.removeItem(TOKEN_KEY)
 
 export function getToken() {
   return memoryToken
@@ -21,11 +23,6 @@ function broadcast() {
 
 export function setSession(token, user) {
   memoryToken = token || ''
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(TOKEN_KEY)
-  }
   currentUser.value = user || null
   broadcast()
 }
