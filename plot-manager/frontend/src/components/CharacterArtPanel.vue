@@ -12,7 +12,7 @@
           :key="s.id"
           class="sheet-card"
           :class="{ empty: !s.image }"
-          @click="openEditor(s)"
+          @click="!isGuest && openEditor(s)"
         >
           <img v-if="s.image" :src="imgSrc(s.image)" :alt="s.name" class="sheet-img" @click.stop="preview(s)" />
           <div v-else class="sheet-placeholder">
@@ -30,7 +30,7 @@
         <span class="art-title">情绪图</span>
         <div class="art-actions">
           <el-button size="small" @click="previewAll" :disabled="!emotions.length">总览</el-button>
-          <el-button size="small" type="primary" plain :icon="Plus" @click="addEmotion">添加情绪</el-button>
+          <el-button size="small" type="primary" plain :icon="Plus" :disabled="isGuest" @click="addEmotion">添加情绪</el-button>
         </div>
       </div>
       <div class="emotion-grid">
@@ -39,7 +39,7 @@
           :key="e.id"
           class="emotion-card"
         >
-          <div class="emotion-img-wrap" @click="e.image ? preview(e) : openEditor(e)">
+          <div class="emotion-img-wrap" @click="e.image ? preview(e) : (!isGuest && openEditor(e))">
             <img v-if="e.image" :src="imgSrc(e.image)" :alt="e.name" class="emotion-img" />
             <div v-else class="emotion-placeholder">
               <span class="ph-icon">＋</span>
@@ -50,8 +50,8 @@
             <span class="emotion-note">{{ e.caption || '（未填写状态说明）' }}</span>
           </div>
           <div class="emotion-ops">
-            <el-button size="small" text @click="openEditor(e)">编辑</el-button>
-            <el-button size="small" text type="danger" @click="removeArt(e)">删除</el-button>
+            <el-button size="small" text :disabled="isGuest" @click="openEditor(e)">编辑</el-button>
+            <el-button size="small" text type="danger" :disabled="isGuest" @click="removeArt(e)">删除</el-button>
           </div>
         </div>
       </div>
@@ -68,10 +68,10 @@
         </el-form-item>
         <el-form-item label="图片">
           <div class="upload-row">
-            <el-button size="small" @click="pickFile">选择本地图片</el-button>
+            <el-button size="small" :disabled="isGuest" @click="pickFile">选择本地图片</el-button>
             <span class="upload-hint">{{ uploadState || '自动压缩后上传到服务器，或直接粘贴地址' }}</span>
           </div>
-          <el-input v-model="form.image" placeholder="https://… 或 data:image/…" class="url-input" />
+          <el-input v-model="form.image" placeholder="https://… 或 data:image/…" class="url-input" :disabled="isGuest" />
           <input ref="fileRef" type="file" accept="image/*" style="display:none" @change="onFile" />
           <div v-if="form.image" class="upload-preview">
             <img :src="imgSrc(form.image)" alt="预览" />
@@ -80,7 +80,7 @@
       </el-form>
       <template #footer>
         <el-button @click="editorVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <el-button type="primary" :loading="saving" :disabled="isGuest" @click="save">保存</el-button>
       </template>
     </el-dialog>
 
@@ -111,6 +111,7 @@ import { ref, reactive, computed, watch } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import { isGuest } from '../store/auth'
 
 const props = defineProps({
   characterId: { type: Number, default: null }
@@ -204,6 +205,7 @@ async function save() {
 }
 
 async function removeArt(art) {
+  if (isGuest.value) return
   try {
     await http.delete(`/character/art/${art.id}`)
     await load()

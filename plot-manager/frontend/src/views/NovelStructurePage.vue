@@ -7,8 +7,8 @@
         <el-select v-model="currentWorkId" placeholder="选择作品" style="width: 200px" @change="onWorkChange">
           <el-option v-for="w in works" :key="w.id" :label="w.title" :value="w.id" />
         </el-select>
-        <el-button size="small" @click="addWork">＋新建</el-button>
-        <el-button size="small" @click="openWorkDialog">管理</el-button>
+        <el-button size="small" :disabled="isGuest" @click="addWork">＋新建</el-button>
+        <el-button size="small" :disabled="isGuest" @click="openWorkDialog">管理</el-button>
       </div>
       <div class="action-divider"></div>
       <div class="action-group">
@@ -16,15 +16,15 @@
         <el-select v-model="currentPartId" placeholder="选择部" style="width: 160px" @change="onPartChange">
           <el-option v-for="p in parts" :key="p.id" :label="p.title" :value="p.id" />
         </el-select>
-        <el-button size="small" @click="openPartDialog()">管理</el-button>
+        <el-button size="small" :disabled="isGuest" @click="openPartDialog()">管理</el-button>
       </div>
       <template v-if="!volumeless">
         <div class="action-divider"></div>
         <div class="action-group">
           <span class="group-label">卷</span>
-          <el-button size="small" type="primary" plain @click="addVolume">＋新增</el-button>
-          <el-button size="small" type="primary" plain @click="editCurrentVolume">编辑</el-button>
-          <el-button size="small" type="danger" plain @click="removeCurrentVolume">删除</el-button>
+          <el-button size="small" type="primary" plain :disabled="isGuest" @click="addVolume">＋新增</el-button>
+          <el-button size="small" type="primary" plain :disabled="isGuest" @click="editCurrentVolume">编辑</el-button>
+          <el-button size="small" type="danger" plain :disabled="isGuest" @click="removeCurrentVolume">删除</el-button>
         </div>
       </template>
     </div>
@@ -66,14 +66,14 @@
       <div class="section-actions">
         <div class="action-group">
           <span class="group-label">大段落</span>
-          <el-button size="small" type="primary" plain @click="addSection">＋新增</el-button>
-          <el-button size="small" type="danger" plain :icon="Warning" @click="openSectionDeleteDialog">删除</el-button>
+          <el-button size="small" type="primary" plain :disabled="isGuest" @click="addSection">＋新增</el-button>
+          <el-button size="small" type="danger" plain :icon="Warning" :disabled="isGuest" @click="openSectionDeleteDialog">删除</el-button>
         </div>
         <div class="action-divider"></div>
         <div class="action-group">
           <span class="group-label">片段</span>
-          <el-button size="small" type="primary" :icon="Plus" @click="addSegment">添加</el-button>
-          <el-button size="small" :icon="Connection" @click="openRelationDialog()">联系</el-button>
+          <el-button size="small" type="primary" :icon="Plus" :disabled="isGuest" @click="addSegment">添加</el-button>
+          <el-button size="small" :icon="Connection" :disabled="isGuest" @click="openRelationDialog()">联系</el-button>
         </div>
       </div>
     </div>
@@ -143,11 +143,11 @@
       <template #footer>
         <el-popconfirm title="删除该作品及其下所有部/卷/大段落/片段？" @confirm="deleteWork">
           <template #reference>
-            <el-button type="danger" plain>删除作品</el-button>
+            <el-button type="danger" plain :disabled="isGuest">删除作品</el-button>
           </template>
         </el-popconfirm>
         <el-button @click="workDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveWork">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="saveWork">保存</el-button>
       </template>
     </el-dialog>
 
@@ -167,7 +167,7 @@
           <el-button size="small" type="danger">删除</el-button>
         </el-popconfirm>
       </div>
-      <el-button size="small" :icon="Plus" @click="addPartRow">新增部</el-button>
+      <el-button size="small" :icon="Plus" :disabled="isGuest" @click="addPartRow">新增部</el-button>
     </el-dialog>
 
     <!-- 片段编辑弹窗 -->
@@ -189,7 +189,7 @@
       </el-form>
       <template #footer>
         <el-button @click="segDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveSegment">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="saveSegment">保存</el-button>
       </template>
     </el-dialog>
 
@@ -205,7 +205,7 @@
       </el-form>
       <template #footer>
         <el-button @click="volDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveVolume">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="saveVolume">保存</el-button>
       </template>
     </el-dialog>
 
@@ -227,9 +227,9 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button v-if="relForm.id" type="danger" @click="deleteRelation">删除</el-button>
+        <el-button v-if="relForm.id" type="danger" :disabled="isGuest" @click="deleteRelation">删除</el-button>
         <el-button @click="relDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveRelation">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="saveRelation">保存</el-button>
       </template>
     </el-dialog>
 
@@ -250,7 +250,7 @@
       </el-checkbox-group>
       <template #footer>
         <el-button @click="sectionDeleteDialogVisible = false">取消</el-button>
-        <el-button type="danger" :disabled="selectedSectionsToDelete.length === 0" @click="confirmSectionDelete">
+        <el-button type="danger" :disabled="isGuest || selectedSectionsToDelete.length === 0" @click="confirmSectionDelete">
           确认删除（{{ selectedSectionsToDelete.length }}）
         </el-button>
       </template>
@@ -264,6 +264,7 @@ import { Plus, Minus, Connection, Warning, Aim } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import mermaid from 'mermaid'
 import http from '../api'
+import { isGuest } from '../store/auth'
 import SegmentDetailPanel from '../components/SegmentDetailPanel.vue'
 import SegmentEditorDialog from '../components/SegmentEditorDialog.vue'
 
@@ -960,6 +961,8 @@ async function computeOverlay(flat) {
       tops.forEach((rect, i) => {
         const sec = ordered[i]
         if (!sec) return
+        // 游客只读：不显示齿轮，命名框也不绑定点击
+        if (isGuest.value) return
         const rx = parseFloat(rect.getAttribute('x'))
         const rw = parseFloat(rect.getAttribute('width'))
         const ry = parseFloat(rect.getAttribute('y'))
@@ -1353,6 +1356,7 @@ async function addSection() {
   }
 }
 function editSection(sec) {
+  if (isGuest.value) return
   volForm.id = sec.id
   volForm.title = sec.title
   volForm.ending = sec.ending || ''
@@ -1546,7 +1550,13 @@ async function deleteRelation() {
   await refreshTimelineData()
 }
 
+function onAuthChanged() {
+  // 登录/退出后按新权限重绘画布（齿轮只在可编辑时出现）
+  if (currentPartId.value) refreshTimelineData()
+}
+
 onMounted(async () => {
+  window.addEventListener('plot:auth-changed', onAuthChanged)
   geoList.value = await http.get('/world-view', { params: { type: 'GEOGRAPHY' } }) || []
   await loadWorks()
   await loadParts(true)
@@ -1556,6 +1566,7 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
+  window.removeEventListener('plot:auth-changed', onAuthChanged)
   if (timelineWrapRef.value) {
     timelineWrapRef.value.removeEventListener('mousedown', onPanStart)
   }

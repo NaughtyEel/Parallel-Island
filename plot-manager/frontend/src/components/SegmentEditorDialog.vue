@@ -82,7 +82,7 @@
       <div class="ed-footer">
         <span class="ed-hint">编辑时改动会自动保存（约 1 秒），也可以手动保存</span>
         <div class="ed-btns">
-          <el-button v-if="!editing" type="primary" :disabled="loading" @click="startEdit">编辑</el-button>
+          <el-button v-if="!editing" type="primary" :disabled="loading || isGuest" @click="startEdit">编辑</el-button>
           <el-button v-else type="primary" :loading="saving" @click="saveNow(true)">保存</el-button>
           <el-button @click="close">关闭</el-button>
         </div>
@@ -95,6 +95,7 @@
 import { ref, reactive, computed, watch, nextTick, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
+import { isGuest } from '../store/auth'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -178,6 +179,7 @@ function scheduleAutoSave() {
 
 async function saveNow(manual = false) {
   if (!form.id) return
+  if (isGuest.value) return
   // 闸门：弹窗还没把服务端内容取回来时，绝不能拿空表单去覆盖正文
   if (loadedId.value !== form.id) return
   if (!editing.value && manual) return
@@ -200,6 +202,7 @@ async function saveNow(manual = false) {
 }
 
 function startEdit() {
+  if (isGuest.value) { ElMessage.warning("游客只能查看，请先登录"); return }
   if (loading.value || loadedId.value !== form.id) {
     ElMessage.warning('内容还在加载，稍等一下再编辑')
     return

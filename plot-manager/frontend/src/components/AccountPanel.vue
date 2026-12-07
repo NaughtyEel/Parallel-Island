@@ -68,7 +68,8 @@ function loadSaved() {
   const { username, password } = savedCredentials()
   form.username = username
   form.password = password
-  form.remember = !!(username && password)
+  // 没有存过凭据时保持默认勾选，别把用户的“记住密码”关掉
+  if (username && password) form.remember = true
 }
 
 function onClosed() {

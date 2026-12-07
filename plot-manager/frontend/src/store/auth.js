@@ -15,6 +15,10 @@ export function getToken() {
   return memoryToken
 }
 
+function broadcast() {
+  window.dispatchEvent(new CustomEvent('plot:auth-changed'))
+}
+
 export function setSession(token, user) {
   memoryToken = token || ''
   if (token) {
@@ -23,6 +27,7 @@ export function setSession(token, user) {
     localStorage.removeItem(TOKEN_KEY)
   }
   currentUser.value = user || null
+  broadcast()
 }
 
 export function clearSession() {

@@ -4,7 +4,7 @@
     <div class="char-list">
       <div class="list-header">
         <span>人物列表</span>
-        <el-button size="small" type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+        <el-button size="small" type="primary" :icon="Plus" :disabled="isGuest" @click="openDialog()">新增</el-button>
       </div>
       <div
         v-for="c in chars"
@@ -12,14 +12,14 @@
         class="char-item"
         :class="{ active: selected && selected.id === c.id }"
         draggable="true"
-        @dragstart="onDragStart($event, c)"
+        @dragstart="!isGuest && onDragStart($event, c)"
         @click="selectChar(c)"
       >
         <span class="swatch" :style="{ background: c.color }"></span>
         <span class="name">{{ c.name }}</span>
         <el-popconfirm title="删除该人物？" @confirm="doDelete(c)">
           <template #reference>
-            <el-button size="small" text type="danger" @click.stop>删除</el-button>
+            <el-button size="small" text type="danger" :disabled="isGuest" @click.stop>删除</el-button>
           </template>
         </el-popconfirm>
       </div>
@@ -28,15 +28,16 @@
     <!-- 右：详情 + 图谱 -->
     <div class="char-detail" v-if="selected">
       <div class="detail-head">
-        <el-color-picker v-model="selected.color" @change="saveDetail" />
-        <el-input v-model="selected.name" class="name-input" @change="saveDetail" />
-        <el-button size="small" @click="openDialog(selected)">编辑</el-button>
+        <el-color-picker v-model="selected.color" :disabled="isGuest" @change="saveDetail" />
+        <el-input v-model="selected.name" class="name-input" :disabled="isGuest" @change="saveDetail" />
+        <el-button size="small" :disabled="isGuest" @click="openDialog(selected)">编辑</el-button>
       </div>
       <el-input
         v-model="selected.backgroundStory"
         type="textarea"
         :rows="4"
         placeholder="背景故事"
+        :disabled="isGuest"
         @change="saveDetail"
       />
 
@@ -87,7 +88,7 @@
       </el-form>
       <template #footer>
         <el-button @click="relDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveRelation">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="saveRelation">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -98,7 +99,7 @@ import { ref, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-import { hashColor, nextColor, normalizeColor } from '../utils/palette'
+import { isGuest } from '../store/auth'
 import CharacterGraph from '../components/CharacterGraph.vue'
 import CharacterArtPanel from '../components/CharacterArtPanel.vue'
 
@@ -106,15 +107,14 @@ const chars = ref([])
 const selected = ref(null)
 const relations = ref([])
 const dialogVisible = ref(false)
-const editing = ref({ id: null, name: '', backgroundStory: '', color: '' })
+const editing = ref({ id: null, name: '', backgroundStory: '', color: '#3b82f6' })
 
 const relDialogVisible = ref(false)
 const relForm = ref({ characterId: null, relatedCharacterId: null, relationType: '', description: '' })
 const relTargetName = ref('')
 
 async function load() {
-  const rows = await http.get('/character') || []
-  chars.value = rows.map(normalizeColor)
+  chars.value = await http.get('/character') || []
 }
 
 async function selectChar(c) {
@@ -164,7 +164,7 @@ function openDialog(row) {
   if (row) {
     editing.value = { ...row }
   } else {
-    editing.value = { id: null, name: '', backgroundStory: '', color: nextColor(chars.value.map(c => c.color)) }
+    editing.value = { id: null, name: '', backgroundStory: '', color: '#3b82f6' }
   }
   dialogVisible.value = true
 }
@@ -177,7 +177,6 @@ async function doSave() {
   if (editing.value.id) {
     await http.put(`/character/${editing.value.id}`, editing.value)
   } else {
-    if (!editing.value.color) editing.value.color = hashColor(editing.value.name)
     await http.post('/character', editing.value)
   }
   ElMessage.success('保存成功')

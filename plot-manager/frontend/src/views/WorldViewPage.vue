@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-header">
       <h2>{{ title }}</h2>
-      <el-button type="primary" :icon="Plus" @click="openDialog()">新增</el-button>
+      <el-button type="primary" :icon="Plus" :disabled="isGuest" @click="openDialog()">新增</el-button>
     </div>
 
     <el-table :data="list" v-loading="loading" stripe class="wv-table">
@@ -15,10 +15,10 @@
       <el-table-column prop="description" label="详细描述" show-overflow-tooltip />
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
-          <el-button size="small" @click="openDialog(row)">编辑</el-button>
+          <el-button size="small" :disabled="isGuest" @click="openDialog(row)">编辑</el-button>
           <el-popconfirm title="确认删除？" @confirm="doDelete(row)">
             <template #reference>
-              <el-button size="small" type="danger">删除</el-button>
+              <el-button size="small" type="danger" :disabled="isGuest">删除</el-button>
             </template>
           </el-popconfirm>
         </template>
@@ -39,7 +39,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="doSave">保存</el-button>
+        <el-button type="primary" :disabled="isGuest" @click="doSave">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -50,7 +50,7 @@ import { ref, onMounted, watch } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import http from '../api'
-import { hashColor, nextColor, normalizeColor } from '../utils/palette'
+import { isGuest } from '../store/auth'
 
 const props = defineProps({
   type: { type: String, required: true },
@@ -60,13 +60,12 @@ const props = defineProps({
 const list = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
-const editing = ref({ id: null, name: '', description: '', color: '' })
+const editing = ref({ id: null, name: '', description: '', color: '#3b82f6' })
 
 async function load() {
   loading.value = true
   try {
-    const rows = await http.get('/world-view', { params: { type: props.type } }) || []
-    list.value = rows.map(normalizeColor)
+    list.value = await http.get('/world-view', { params: { type: props.type } }) || []
   } finally {
     loading.value = false
   }
@@ -76,7 +75,7 @@ function openDialog(row) {
   if (row) {
     editing.value = { ...row }
   } else {
-    editing.value = { id: null, name: '', description: '', color: nextColor(list.value.map(r => r.color)) }
+    editing.value = { id: null, name: '', description: '', color: '#3b82f6' }
   }
   dialogVisible.value = true
 }
@@ -90,7 +89,7 @@ async function doSave() {
     type: props.type,
     name: editing.value.name,
     description: editing.value.description || '',
-    color: editing.value.color || hashColor(editing.value.name)
+    color: editing.value.color || '#3b82f6'
   }
   if (editing.value.id) {
     await http.put(`/world-view/${editing.value.id}`, body)

@@ -7,33 +7,33 @@
       </div>
       <div class="head-actions">
         <el-button size="small" type="primary" plain @click="emit('open-editor', segment.id)">大窗编辑</el-button>
-        <el-button size="small" type="danger" @click="confirmDelete">删除</el-button>
+        <el-button size="small" type="danger" :disabled="isGuest" @click="confirmDelete">删除</el-button>
       </div>
     </div>
 
     <el-form label-width="70px" size="small">
       <el-form-item label="排序">
         <div class="order-control">
-          <el-button size="small" :icon="Top" circle @click="moveOrder(-1)" :disabled="segment.orderNum <= 1" title="上移" />
+          <el-button size="small" :icon="Top" circle @click="moveOrder(-1)" :disabled="isGuest || segment.orderNum <= 1" title="上移" />
           <span class="order-num">{{ segment.orderNum }}</span>
-          <el-button size="small" :icon="Bottom" circle @click="moveOrder(1)" :disabled="segment.orderNum >= totalOrder" title="下移" />
+          <el-button size="small" :icon="Bottom" circle @click="moveOrder(1)" :disabled="isGuest || segment.orderNum >= totalOrder" title="下移" />
         </div>
       </el-form-item>
       <el-form-item label="标题">
-        <el-input v-model="segment.title" @change="save" class="title-input-center" />
+        <el-input v-model="segment.title" :disabled="isGuest" @change="save" class="title-input-center" />
       </el-form-item>
       <el-form-item label="地点">
-        <el-select v-model="segment.locationId" placeholder="选择地点" @change="save" clearable>
+        <el-select v-model="segment.locationId" placeholder="选择地点" :disabled="isGuest" @change="save" clearable>
           <el-option v-for="g in geoList" :key="g.id" :label="g.name" :value="g.id">
             <span class="opt-color" :style="{ background: g.color }"></span>{{ g.name }}
           </el-option>
         </el-select>
       </el-form-item>
       <el-form-item label="具体描述">
-        <el-input v-model="segment.description" type="textarea" :rows="4" @change="save" />
+        <el-input v-model="segment.description" type="textarea" :rows="4" :disabled="isGuest" @change="save" />
       </el-form-item>
       <el-form-item label="背景故事">
-        <el-input v-model="segment.backgroundStory" type="textarea" :rows="4" @change="save" />
+        <el-input v-model="segment.backgroundStory" type="textarea" :rows="4" :disabled="isGuest" @change="save" />
       </el-form-item>
     </el-form>
 
@@ -50,7 +50,7 @@
               v-for="w in allWorldViews"
               :key="w.id"
               class="pick-item"
-              draggable="true"
+              :draggable="!isGuest"
               @dragstart="onDragStartWV($event, w.id)"
             >
               <span class="opt-color" :style="{ background: w.color }"></span>{{ w.name }}
@@ -69,7 +69,7 @@
           <span class="wv-name">
             <span class="marquee-text">{{ w.name }}</span>
           </span>
-          <el-button size="small" text type="danger" @click="removeWV(w.id)">✕</el-button>
+          <el-button size="small" text type="danger" :disabled="isGuest" @click="removeWV(w.id)">✕</el-button>
         </div>
         <div v-if="!segment.worldViews?.length" class="empty-tip">从上方弹出列表拖拽到此处</div>
       </div>
@@ -88,7 +88,7 @@
               v-for="c in allCharacters"
               :key="c.id"
               class="pick-item"
-              draggable="true"
+              :draggable="!isGuest"
               @dragstart="onDragStartChar($event, c.id)"
             >
               <span class="opt-color" :style="{ background: c.color }"></span>{{ c.name }}
@@ -121,6 +121,7 @@ import { ref, watch, onMounted, nextTick } from 'vue'
 import { Plus, Top, Bottom, Loading } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../api'
+import { isGuest } from '../store/auth'
 
 const props = defineProps({
   segmentId: { type: Number, default: null },
@@ -194,6 +195,7 @@ function onDragStartWV(ev, id) {
 }
 async function onDropWV(ev) {
   ev.preventDefault()
+  if (isGuest.value) return
   if (!segment.value?.id) return
   const id = parseInt(ev.dataTransfer.getData('text/wv-id'), 10)
   if (!id) return
@@ -218,6 +220,7 @@ function onDragStartChar(ev, id) {
 }
 async function onDropChar(ev) {
   ev.preventDefault()
+  if (isGuest.value) return
   if (!segment.value?.id) return
   const id = parseInt(ev.dataTransfer.getData('text/char-id'), 10)
   if (!id) return
@@ -231,6 +234,7 @@ async function onDropChar(ev) {
   }
 }
 async function removeChar(id) {
+  if (isGuest.value) return
   await http.delete(`/segment/${segment.value.id}/character/${id}`)
   await load()
   emit('changed')
