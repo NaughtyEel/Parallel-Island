@@ -14,7 +14,7 @@
           :class="{ empty: !s.image }"
           @click="openEditor(s)"
         >
-          <img v-if="s.image" :src="s.image" :alt="s.name" class="sheet-img" @click.stop="preview(s)" />
+          <img v-if="s.image" :src="imgSrc(s.image)" :alt="s.name" class="sheet-img" @click.stop="preview(s)" />
           <div v-else class="sheet-placeholder">
             <span class="ph-icon">＋</span>
             <span class="ph-text">{{ s.name }}</span>
@@ -40,7 +40,7 @@
           class="emotion-card"
         >
           <div class="emotion-img-wrap" @click="e.image ? preview(e) : openEditor(e)">
-            <img v-if="e.image" :src="e.image" :alt="e.name" class="emotion-img" />
+            <img v-if="e.image" :src="imgSrc(e.image)" :alt="e.name" class="emotion-img" />
             <div v-else class="emotion-placeholder">
               <span class="ph-icon">＋</span>
             </div>
@@ -69,12 +69,12 @@
         <el-form-item label="图片">
           <div class="upload-row">
             <el-button size="small" @click="pickFile">选择本地图片</el-button>
-            <span class="upload-hint">自动压缩到 1200px 内，或直接粘贴地址</span>
+            <span class="upload-hint">{{ uploadState || '自动压缩后上传到服务器，或直接粘贴地址' }}</span>
           </div>
           <el-input v-model="form.image" placeholder="https://… 或 data:image/…" class="url-input" />
           <input ref="fileRef" type="file" accept="image/*" style="display:none" @change="onFile" />
           <div v-if="form.image" class="upload-preview">
-            <img :src="form.image" alt="预览" />
+            <img :src="imgSrc(form.image)" alt="预览" />
           </div>
         </el-form-item>
       </el-form>
@@ -87,7 +87,7 @@
     <!-- 大图预览 -->
     <el-dialog v-model="previewVisible" :title="previewTitle" width="760px">
       <div class="preview-wrap">
-        <img v-if="previewImage" :src="previewImage" alt="预览" />
+        <img v-if="previewImage" :src="imgSrc(previewImage)" alt="预览" />
       </div>
       <div v-if="previewCaption" class="preview-caption">{{ previewCaption }}</div>
     </el-dialog>
@@ -96,7 +96,7 @@
     <el-dialog v-model="allVisible" title="情绪总览" width="860px">
       <div class="all-grid">
         <div v-for="e in emotionsWithImage" :key="e.id" class="all-card">
-          <img :src="e.image" :alt="e.name" />
+          <img :src="imgSrc(e.image)" :alt="e.name" />
           <div class="all-name">{{ e.name }}</div>
           <div class="all-note">{{ e.caption || '' }}</div>
         </div>
@@ -124,6 +124,18 @@ const allVisible = ref(false)
 const saving = ref(false)
 const fileRef = ref(null)
 const form = reactive({ id: null, category: 'EMOTION', name: '', caption: '', image: '' })
+const uploadState = ref('')
+
+/** 后端返回的是 /api/files/xxx，部署在子路径时需补上 BASE_URL 前缀 */
+function imgSrc(src) {
+  if (!src) return ''
+  if (src.startsWith('/api/')) {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+    return base + src
+  }
+  return src
+}
+
 const previewImage = ref('')
 const previewTitle = ref('')
 const previewCaption = ref('')
@@ -218,7 +230,51 @@ function pickFile() {
 }
 
 /** 本地图片 → canvas 压缩 → data URL（避免把几 MB 的原图写进数据库） */
-function onFile(ev) {
+async function onFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+
+  // 先压到 1600px 内，再上传到服务器，数据库里只存地址
+  const compressed = await compress(file)
+  uploadState.value = '上传中…'
+  try {
+    const fd = new FormData()
+    fd.append('file', compressed, (file.name || 'image').replace(/\.[^.]+$/, '') + '.webp')
+    const res = await http.post('/files', fd)
+    form.image = res.url
+    ElMessage.success('已上传')
+  } catch (e) {
+    ElMessage.error('上传失败：' + (e?.message || e))
+  } finally {
+    uploadState.value = ''
+    ev.target.value = ''
+  }
+}
+
+/** 本地图片 → canvas 压缩 → Blob（webp） */
+function compress(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const max = 1600
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        const w = Math.round(img.width * scale)
+        const h = Math.round(img.height * scale)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+        canvas.toBlob((blob) => resolve(blob), 'image/webp', 0.9)
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+function legacyOnFile(ev) {
   const file = ev.target.files?.[0]
   if (!file) return
   const reader = new FileReader()
