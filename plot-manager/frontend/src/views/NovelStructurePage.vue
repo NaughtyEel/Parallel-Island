@@ -75,15 +75,14 @@
           <el-button size="small" type="primary" :icon="Plus" :disabled="isGuest" @click="addSegment">添加</el-button>
           <el-button size="small" :icon="Connection" :disabled="isGuest" @click="openRelationDialog()">联系</el-button>
         </div>
-        <template v-if="!isGuest">
-          <div class="action-divider"></div>
-          <div class="action-group">
-            <span class="group-label">投稿</span>
-            <el-button size="small" :icon="ChatDotRound" @click="openTodo">
-              待办<span v-if="todoPending" class="todo-badge">{{ todoPending }}</span>
-            </el-button>
-          </div>
-        </template>
+        <div class="action-divider"></div>
+        <div class="action-group">
+          <span class="group-label">投稿</span>
+          <el-button size="small" :icon="ChatDotRound" @click="openTodo">
+            {{ isGuest ? '建议' : '待办' }}
+            <span v-if="todoCount" class="todo-badge">{{ todoCount }}</span>
+          </el-button>
+        </div>
       </div>
     </div>
 
@@ -131,8 +130,35 @@
     </div>
 
     <!-- 投稿待办抽屉 -->
-    <el-drawer v-model="todoVisible" title="投稿待办" size="560px">
+    <el-drawer v-model="todoVisible" :title="isGuest ? '全部片段建议' : '投稿待办'" size="560px">
       <div v-if="todoLoading" class="todo-empty">加载中…</div>
+
+      <!-- 游客：逐条列出全部建议，只读 -->
+      <div v-else-if="isGuest" class="todo-list">
+        <div v-if="!guestRows.length" class="todo-empty">还没有投稿</div>
+        <div
+          v-for="row in guestRows"
+          :key="row.id"
+          class="todo-row"
+          @click="jumpToSegment(row.segmentId)"
+        >
+          <div class="todo-head">
+            <span class="todo-seg">{{ row.segmentTitle }}</span>
+            <span class="todo-sec">{{ row.sectionTitle }}</span>
+            <span class="todo-spacer"></span>
+            <span v-if="row.status === 1" class="todo-badge-chip accepted">已采纳</span>
+            <span v-else-if="row.status === 2" class="todo-badge-chip rejected">已驳回</span>
+            <span v-else class="todo-badge-chip pending">待看</span>
+          </div>
+          <div class="todo-latest">
+            <span class="todo-author">{{ row.author }}</span>
+            <span class="todo-time">{{ formatTime(row.createdAt) }}</span>
+          </div>
+          <div class="todo-content">{{ row.content }}</div>
+        </div>
+      </div>
+
+      <!-- 开发者：按片段汇总的待办 -->
       <div v-else-if="!todoRows.length" class="todo-empty">还没有投稿</div>
       <div v-else class="todo-list">
         <div
@@ -607,7 +633,7 @@ async function loadParts(reset = false) {
 
 async function onPartChange() {
   selectedSegmentId.value = null
-  if (!isGuest.value) loadTodo()
+  loadTodo()
   const oldVolumeId = currentVolumeId.value
   currentVolumeId.value = null
   timeline.value = await http.get(`/novel/part/${currentPartId.value}/timeline`)
@@ -1483,19 +1509,31 @@ async function deleteSegment(id) {
 const todoVisible = ref(false)
 const todoLoading = ref(false)
 const todoRows = ref([])
+const guestRows = ref([])
 const expandSuggestions = ref(false)
 
 const todoPending = computed(() =>
   todoRows.value.reduce((sum, r) => sum + (r.pending || 0), 0))
 
+const todoCount = computed(() => (isGuest.value ? guestRows.value.length : todoPending.value))
+
+
 async function loadTodo() {
-  if (isGuest.value || !currentPartId.value) { todoRows.value = []; return }
+  if (!currentPartId.value) { todoRows.value = []; guestRows.value = []; return }
   try {
-    todoRows.value = await http.get('/suggestion/summary', {
-      params: { partId: currentPartId.value }
-    }) || []
+    if (isGuest.value) {
+      guestRows.value = await http.get('/suggestion/list', {
+        params: { partId: currentPartId.value }
+      }) || []
+      todoRows.value = []
+    } else {
+      todoRows.value = await http.get('/suggestion/summary', {
+        params: { partId: currentPartId.value }
+      }) || []
+    }
   } catch (e) {
     todoRows.value = []
+    guestRows.value = []
   }
 }
 
@@ -1921,7 +1959,14 @@ onUnmounted(() => {
   margin-top: 6px; font-size: 12px; color: #5a6a7e; line-height: 1.6;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.todo-author { color: #3d6fd6; font-weight: 600; }
+.todo-author { color: #3d6fd6; font-weight: 600; margin-right: 8px; }
+.todo-time { font-size: 11.5px; color: #9ca3af; margin-left: 8px; }
+.todo-spacer { flex: 1; }
+.todo-content {
+  margin-top: 6px; font-size: 12.5px; color: #3d4f63; line-height: 1.7;
+  white-space: pre-wrap; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
 .part-switch { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .part-switch-label { font-size: 12px; color: #5a6a7e; }
 </style>

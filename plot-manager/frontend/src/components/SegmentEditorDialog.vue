@@ -93,12 +93,10 @@
               <span v-else-if="statusOf(s) === 2" class="ed-sug-tag rejected">已驳回</span>
               <span v-else class="ed-sug-tag pending">待看</span>
               <span class="ed-sug-spacer"></span>
-              <template v-if="!isGuest">
-                <el-button v-if="statusOf(s) !== 1" size="small" text type="success" @click="setStatus(s, 1)">采纳</el-button>
-                <el-button v-if="statusOf(s) !== 2" size="small" text type="warning" @click="setStatus(s, 2)">驳回</el-button>
-                <el-button v-if="statusOf(s) !== 0" size="small" text @click="setStatus(s, 0)">标回待看</el-button>
-                <el-button size="small" text type="danger" @click="removeSuggestion(s)">删除</el-button>
-              </template>
+              <el-button v-if="statusOf(s) !== 1" size="small" text type="success" :disabled="isGuest" @click="setStatus(s, 1)">采纳</el-button>
+              <el-button v-if="statusOf(s) !== 2" size="small" text type="warning" :disabled="isGuest" @click="setStatus(s, 2)">驳回</el-button>
+              <el-button v-if="statusOf(s) !== 0" size="small" text :disabled="isGuest" @click="setStatus(s, 0)">标回待看</el-button>
+              <el-button size="small" text type="danger" :disabled="isGuest" @click="removeSuggestion(s)">删除</el-button>
             </div>
             <div class="ed-sug-content">{{ s.content }}</div>
           </div>

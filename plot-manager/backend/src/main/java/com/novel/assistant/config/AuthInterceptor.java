@@ -42,6 +42,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || path.startsWith("/api/work")
                 || path.startsWith("/api/novel/")
                 || path.startsWith("/api/segment/")
+                || path.equals("/api/suggestion/list")
                 || path.startsWith("/api/files/");
     }
 

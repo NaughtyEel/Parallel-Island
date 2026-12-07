@@ -138,11 +138,11 @@
             <span v-else class="sug-tag pending">待看</span>
           </div>
           <div class="sug-content">{{ s.content }}</div>
-          <div v-if="!isGuest" class="sug-ops">
-            <el-button size="small" text type="success" @click="setStatus(s, 1)">采纳</el-button>
-            <el-button size="small" text type="warning" @click="setStatus(s, 2)">驳回</el-button>
-            <el-button size="small" text @click="setStatus(s, 0)">标回待看</el-button>
-            <el-button size="small" text type="danger" @click="removeSuggestion(s)">删除</el-button>
+          <div class="sug-ops">
+            <el-button v-if="statusOf(s) !== 1" size="small" text type="success" :disabled="isGuest" @click="setStatus(s, 1)">采纳</el-button>
+            <el-button v-if="statusOf(s) !== 2" size="small" text type="warning" :disabled="isGuest" @click="setStatus(s, 2)">驳回</el-button>
+            <el-button v-if="statusOf(s) !== 0" size="small" text :disabled="isGuest" @click="setStatus(s, 0)">标回待看</el-button>
+            <el-button size="small" text type="danger" :disabled="isGuest" @click="removeSuggestion(s)">删除</el-button>
           </div>
         </div>
         <div v-if="!suggestions.length" class="empty-tip">还没有建议</div>
@@ -466,7 +466,8 @@ onMounted(async () => {
 .sug-pending { font-size: 11px; color: #b45309; margin-left: 6px; font-weight: 400; }
 .sug-sub { font-size: 11.5px; color: #9ca3af; }
 .sug-content { font-size: 12.5px; color: #3d4f63; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
-.sug-ops { display: flex; justify-content: flex-end; gap: 4px; }
+.sug-ops { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+.sug-ops :deep(.el-button) { margin-left: 0; padding: 4px 6px; }
 .sug-form { display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed rgba(180,195,215,0.5); padding-top: 8px; }
 .sug-author-input { max-width: 180px; }
 .sug-form-ops { display: flex; align-items: center; justify-content: space-between; }

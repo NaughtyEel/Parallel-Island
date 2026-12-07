@@ -127,6 +127,44 @@ public class SegmentSuggestionController {
     }
 
     /**
+     * 扁平的建议列表：某个部下所有建议逐条返回，供游客浏览（游客默认只看得到这个）。
+     */
+    @GetMapping("/api/suggestion/list")
+    public Result<List<Map<String, Object>>> listByPart(@RequestParam Long partId) {
+        NovelPart part = partRepository.findById(partId)
+                .orElseThrow(() -> new NotFoundException("part not found: " + partId));
+
+        Map<Long, NovelSegment> segMap = new java.util.LinkedHashMap<>();
+        Map<Long, String> segmentSection = new HashMap<>();
+        for (NovelVolume v : volumeRepository.findByPartIdOrderByOrderNumAscIdAsc(partId)) {
+            for (NovelSection sec : sectionRepository.findByVolumeIdOrderByOrderNumAsc(v.getId())) {
+                for (NovelSegment seg : segmentRepository.findBySectionIdOrderByOrderNumAscIdAsc(sec.getId())) {
+                    segMap.put(seg.getId(), seg);
+                    segmentSection.put(seg.getId(), sec.getTitle());
+                }
+            }
+        }
+        if (segMap.isEmpty()) return Result.ok(new ArrayList<>());
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (SegmentSuggestion s : suggestionRepository.findBySegmentIdInOrderByIdDesc(segMap.keySet())) {
+            NovelSegment seg = segMap.get(s.getSegmentId());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", s.getId());
+            m.put("segmentId", s.getSegmentId());
+            m.put("segmentTitle", seg == null ? "" : seg.getTitle());
+            m.put("sectionTitle", segmentSection.getOrDefault(s.getSegmentId(), ""));
+            m.put("partTitle", part.getTitle());
+            m.put("author", s.getAuthor());
+            m.put("content", s.getContent());
+            m.put("status", s.getStatus() == null ? 0 : s.getStatus());
+            m.put("createdAt", s.getCreatedAt());
+            rows.add(m);
+        }
+        return Result.ok(rows);
+    }
+
+    /**
      * 按片段汇总的待办列表：某个部下每个有投稿的片段一行，带三种状态计数。
      * 排序：待看多的在前，其次看最近投稿时间。
      */
