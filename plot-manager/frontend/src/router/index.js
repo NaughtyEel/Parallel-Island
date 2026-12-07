@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { isGuest } from '../store/auth'
 
 const routes = [
   { path: '/', redirect: '/world/timeline' },
@@ -10,7 +11,16 @@ const routes = [
   { path: '/novel/structure', component: () => import('../views/NovelStructurePage.vue') }
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHashHistory(),
   routes
 })
+
+// 游客只能看「小说结构管理」；世界观、人物构建需要登录
+router.beforeEach((to) => {
+  if (!isGuest.value) return true
+  const blocked = to.path.startsWith('/world') || to.path === '/characters'
+  return blocked ? '/novel/structure' : true
+})
+
+export default router

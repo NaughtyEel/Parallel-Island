@@ -242,8 +242,16 @@ async function removeChar(id) {
 
 watch(() => props.segmentId, load)
 onMounted(async () => {
-  allWorldViews.value = await http.get('/world-view') || []
-  allCharacters.value = await http.get('/character') || []
+  // 游客没有这两个接口的权限，跳过即可；片段自带的关联信息仍在详情里
+  if (!isGuest.value) {
+    try {
+      allWorldViews.value = await http.get('/world-view') || []
+      allCharacters.value = await http.get('/character') || []
+    } catch (e) {
+      allWorldViews.value = []
+      allCharacters.value = []
+    }
+  }
   load()
 })
 </script>

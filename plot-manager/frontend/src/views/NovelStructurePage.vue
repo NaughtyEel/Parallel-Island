@@ -1136,9 +1136,9 @@ async function computeOverlay(flat) {
     let lastBoxMaxY = -Infinity  // 每个大段落独立计算，不跨大段落共享
     const flush = () => {
       if (run.length && runLoc != null && runLoc !== '__null__') {
-        const locId = Number(runLoc)
-        const geo = geoList.value.find(g => String(g.id) === String(locId))
-        const color = geo?.color || '#94a3b8'
+        // 用时间线里自带的地点名称/颜色，游客拿不到 /world-view 也能正常画框
+        const first = run[0]
+        const color = first?.locationColor || '#94a3b8'
         // 直接从g元素计算位置，不依赖posMap
         const boxes = run.map(s => getPosFromG(s.id)).filter(Boolean)
         if (boxes.length) {
@@ -1174,7 +1174,7 @@ async function computeOverlay(flat) {
           text.setAttribute('font-size', '12')
           text.setAttribute('font-style', 'italic')
           text.setAttribute('font-weight', '600')
-          text.textContent = geo?.name || '未知地点'
+          text.textContent = first?.locationName || '未知地点'
           text.classList.add('overlay-elem')
           svg.appendChild(text)
         }
@@ -1550,14 +1550,24 @@ async function deleteRelation() {
   await refreshTimelineData()
 }
 
-function onAuthChanged() {
-  // 登录/退出后按新权限重绘画布（齿轮只在可编辑时出现）
+async function onAuthChanged() {
+  // 登录/退出后按新权限重绘画布（齿轮只在可编辑时出现），并补/清地点数据
+  await loadGeoList()
   if (currentPartId.value) refreshTimelineData()
+}
+
+async function loadGeoList() {
+  if (isGuest.value) { geoList.value = []; return }
+  try {
+    geoList.value = await http.get('/world-view', { params: { type: 'GEOGRAPHY' } }) || []
+  } catch (e) {
+    geoList.value = []
+  }
 }
 
 onMounted(async () => {
   window.addEventListener('plot:auth-changed', onAuthChanged)
-  geoList.value = await http.get('/world-view', { params: { type: 'GEOGRAPHY' } }) || []
+  await loadGeoList()
   await loadWorks()
   await loadParts(true)
   // 原生绑定拖拽事件，确保可靠触发

@@ -23,17 +23,33 @@ public class AuthInterceptor implements HandlerInterceptor {
         this.authService = authService;
     }
 
+    /**
+     * 游客（未登录）可以读的范围：只有剧情结构本身。
+     * 世界观、人物、素材等模块需要登录后再看。
+     */
+    private boolean guestReadable(String path) {
+        return path.startsWith("/api/auth/")
+                || path.startsWith("/api/work")
+                || path.startsWith("/api/novel/")
+                || path.startsWith("/api/segment/")
+                || path.startsWith("/api/files/");
+    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
-        if (HttpMethod.GET.matches(request.getMethod())
+        String path = request.getRequestURI();
+        boolean safe = HttpMethod.GET.matches(request.getMethod())
                 || HttpMethod.HEAD.matches(request.getMethod())
-                || HttpMethod.OPTIONS.matches(request.getMethod())) {
+                || HttpMethod.OPTIONS.matches(request.getMethod());
+
+        // 登录相关接口永远放行，否则没法登录
+        if (path.startsWith("/api/auth/")) {
             return true;
         }
 
-        String path = request.getRequestURI();
-        if (path.startsWith("/api/auth/")) {
+        // 读请求：游客只放行剧情结构相关接口
+        if (safe && guestReadable(path)) {
             return true;
         }
 
@@ -42,11 +58,21 @@ public class AuthInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        // 读请求被挡 => 该模块需要登录；写请求被挡 => 游客只读
+        if (safe) {
+            write(response, 403, "该模块需要登录后查看");
+            return false;
+        }
+
+        write(response, 401, "游客只能查看，请先登录后再修改");
+        return false;
+    }
+
+    private void write(HttpServletResponse response, int status, String message) throws Exception {
+        response.setStatus(status);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.getWriter().write(
-                "{\"code\":401,\"message\":\"游客只能查看，请先登录后再修改\",\"data\":null}");
-        return false;
+                "{\"code\":" + status + ",\"message\":\"" + message + "\",\"data\":null}");
     }
 }
