@@ -25,11 +25,11 @@
           />
         </el-form-item>
         <el-form-item>
-          <el-checkbox v-model="form.remember">记住密码（下次自动登录）</el-checkbox>
+          <el-checkbox v-model="form.remember">记住账号</el-checkbox>
         </el-form-item>
       </el-form>
       <div class="login-tip">
-        不登录也能浏览全部内容，只是不能修改。记住密码会把账号密码明文存在浏览器本地。
+        不登录也能浏览全部内容，只是不能修改。登录后本次会话会保持（刷新不用重登），退出登录才会失效。
       </div>
       <template #footer>
         <el-button v-if="!isGuest" @click="doLogout">退出登录</el-button>
@@ -48,7 +48,7 @@ import http from '../api'
 import {
   currentUser, isGuest, loginDialogVisible,
   setSession, clearSession, openLogin,
-  savedCredentials, rememberCredentials, forgetCredentials
+  savedUsername, rememberUsername, forgetUsername
 } from '../store/auth'
 
 const loading = ref(false)
@@ -65,11 +65,10 @@ function onClick() {
 }
 
 function loadSaved() {
-  const { username, password } = savedCredentials()
+  const username = savedUsername()
   form.username = username
-  form.password = password
-  // 没有存过凭据时保持默认勾选，别把用户的“记住密码”关掉
-  if (username && password) form.remember = true
+  form.password = ''
+  if (username) form.remember = true
 }
 
 function onClosed() {
@@ -91,9 +90,9 @@ async function doLogin() {
     })
     setSession(data.token, data.user)
     if (form.remember) {
-      rememberCredentials(form.username.trim(), form.password)
+      rememberUsername(form.username.trim())
     } else {
-      forgetCredentials()
+      forgetUsername()
     }
     ElMessage.success('已登录：' + data.user.username)
     loginDialogVisible.value = false
