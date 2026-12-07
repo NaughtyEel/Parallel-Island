@@ -129,15 +129,13 @@
       />
     </div>
 
-    <!-- 投稿待办抽屉 -->
-    <el-drawer v-model="todoVisible" :title="isGuest ? '全部片段建议' : '投稿待办'" size="560px">
+    <!-- 建议抽屉：双方都看全部建议，开发者待看置顶 -->
+    <el-drawer v-model="todoVisible" title="全部片段建议" size="560px">
       <div v-if="todoLoading" class="todo-empty">加载中…</div>
-
-      <!-- 游客：逐条列出全部建议，只读 -->
-      <div v-else-if="isGuest" class="todo-list">
-        <div v-if="!guestRows.length" class="todo-empty">还没有投稿</div>
+      <div v-else-if="!sugRows.length" class="todo-empty">还没有投稿</div>
+      <div v-else class="todo-list">
         <div
-          v-for="row in guestRows"
+          v-for="row in sugRows"
           :key="row.id"
           class="todo-row"
           @click="jumpToSegment(row.segmentId)"
@@ -146,39 +144,16 @@
             <span class="todo-seg">{{ row.segmentTitle }}</span>
             <span class="todo-sec">{{ row.sectionTitle }}</span>
             <span class="todo-spacer"></span>
+            <!-- 待看只对开发者有意义，游客只看到审核结果 -->
             <span v-if="row.status === 1" class="todo-badge-chip accepted">已采纳</span>
             <span v-else-if="row.status === 2" class="todo-badge-chip rejected">已驳回</span>
-            <span v-else class="todo-badge-chip pending">待看</span>
+            <span v-else-if="!isGuest" class="todo-badge-chip pending">待看</span>
           </div>
           <div class="todo-latest">
             <span class="todo-author">{{ row.author }}</span>
             <span class="todo-time">{{ formatTime(row.createdAt) }}</span>
           </div>
           <div class="todo-content">{{ row.content }}</div>
-        </div>
-      </div>
-
-      <!-- 开发者：按片段汇总的待办 -->
-      <div v-else-if="!todoRows.length" class="todo-empty">还没有投稿</div>
-      <div v-else class="todo-list">
-        <div
-          v-for="row in todoRows"
-          :key="row.segmentId"
-          class="todo-row"
-          @click="jumpToSegment(row.segmentId)"
-        >
-          <div class="todo-head">
-            <span class="todo-seg">{{ row.segmentTitle }}</span>
-            <span class="todo-sec">{{ row.sectionTitle }}</span>
-          </div>
-          <div class="todo-badges">
-            <span v-if="row.pending" class="todo-badge-chip pending">待看 {{ row.pending }}</span>
-            <span v-if="row.accepted" class="todo-badge-chip accepted">采纳 {{ row.accepted }}</span>
-            <span v-if="row.rejected" class="todo-badge-chip rejected">驳回 {{ row.rejected }}</span>
-          </div>
-          <div class="todo-latest">
-            <span class="todo-author">{{ row.latestAuthor }}：</span>{{ row.latestContent }}
-          </div>
         </div>
       </div>
     </el-drawer>
@@ -1508,32 +1483,34 @@ async function deleteSegment(id) {
 // ---- 投稿待办 ----
 const todoVisible = ref(false)
 const todoLoading = ref(false)
-const todoRows = ref([])
-const guestRows = ref([])
+const sugRows = ref([])
 const expandSuggestions = ref(false)
 
-const todoPending = computed(() =>
-  todoRows.value.reduce((sum, r) => sum + (r.pending || 0), 0))
-
-const todoCount = computed(() => (isGuest.value ? guestRows.value.length : todoPending.value))
+/** 开发者看的是待看数量，游客看的是全部建议总数 */
+const todoCount = computed(() => isGuest.value
+  ? sugRows.value.length
+  : sugRows.value.filter(r => (r.status || 0) === 0).length)
 
 
 async function loadTodo() {
-  if (!currentPartId.value) { todoRows.value = []; guestRows.value = []; return }
+  if (!currentPartId.value) { sugRows.value = []; return }
   try {
-    if (isGuest.value) {
-      guestRows.value = await http.get('/suggestion/list', {
-        params: { partId: currentPartId.value }
-      }) || []
-      todoRows.value = []
-    } else {
-      todoRows.value = await http.get('/suggestion/summary', {
-        params: { partId: currentPartId.value }
-      }) || []
+    const rows = await http.get('/suggestion/list', {
+      params: { partId: currentPartId.value }
+    }) || []
+    // 双方都按时间倒序；开发者额外把「待看」提到最上面
+    rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    if (!isGuest.value) {
+      rows.sort((a, b) => {
+        const pa = (a.status || 0) === 0 ? 0 : 1
+        const pb = (b.status || 0) === 0 ? 0 : 1
+        if (pa !== pb) return pa - pb
+        return (b.createdAt || 0) - (a.createdAt || 0)
+      })
     }
+    sugRows.value = rows
   } catch (e) {
-    todoRows.value = []
-    guestRows.value = []
+    sugRows.value = []
   }
 }
 
