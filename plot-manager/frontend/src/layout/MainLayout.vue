@@ -12,7 +12,7 @@
         :default-openeds="['world']"
         class="side-menu"
       >
-        <el-sub-menu v-if="!isGuest" index="world">
+        <el-sub-menu index="world">
           <template #title>
             <el-icon><MapLocation /></el-icon>
             <span>背景-世界观</span>
@@ -23,7 +23,7 @@
           <el-menu-item index="/world/astronomy">天文与环境管理</el-menu-item>
         </el-sub-menu>
 
-        <el-menu-item v-if="!isGuest" index="/characters">
+        <el-menu-item index="/characters">
           <el-icon><User /></el-icon>
           <span>人物构建</span>
         </el-menu-item>

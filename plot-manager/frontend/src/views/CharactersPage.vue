@@ -11,7 +11,7 @@
         :key="c.id"
         class="char-item"
         :class="{ active: selected && selected.id === c.id }"
-        draggable="true"
+        :draggable="!isGuest"
         @dragstart="!isGuest && onDragStart($event, c)"
         @click="selectChar(c)"
       >

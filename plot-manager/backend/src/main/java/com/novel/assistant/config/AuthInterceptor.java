@@ -43,6 +43,9 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || path.startsWith("/api/novel/")
                 || path.startsWith("/api/segment/")
                 || path.equals("/api/suggestion/list")
+                // 人设：人物、人物素材、世界观——游客可看，写入仍需登录
+                || path.startsWith("/api/character")
+                || path.startsWith("/api/world-view")
                 || path.startsWith("/api/files/");
     }
 
