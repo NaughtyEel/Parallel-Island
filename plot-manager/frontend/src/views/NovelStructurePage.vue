@@ -832,6 +832,18 @@ function renderTimeline() {
   })
   const SPREAD_Y = 9
 
+  // 同一列内的关系（A 在上、B 在下）其右侧竖干会重合，按终点分道错开
+  const sameColLane = {}
+  const laneCount = {}
+  rels.forEach(r => {
+    const a = boxes[r.fromSegmentId]
+    const b = boxes[r.toSegmentId]
+    if (!a || !b || a.col !== b.col) return
+    const k = `${a.col}-${r.toSegmentId}`
+    laneCount[k] = (laneCount[k] || 0) + 1
+    sameColLane[r.id] = laneCount[k] - 1
+  })
+
   rels.forEach((rel, idx) => {
     const a = boxes[rel.fromSegmentId]
     const b = boxes[rel.toSegmentId]
@@ -852,7 +864,8 @@ function renderTimeline() {
 
     let d
     if (a.col === b.col) {
-      const xr = a.x + a.w + 16 + spread
+      const lane = sameColLane[rel.id] || 0
+      const xr = a.x + a.w + 16 + lane * 14 + spread
       const yA = a.y + a.h / 2 + offA
       const yB = b.y + b.h / 2 + offB
       d = `M ${a.x + a.w} ${yA} L ${xr} ${yA} L ${xr} ${yB} L ${b.x + b.w} ${yB}`
@@ -894,16 +907,37 @@ function renderTimeline() {
   })
 
   // 6. 段落之间的虚线箭头（列头之间，从左指向右）
+  //    选中某个片段时，它所在大段落左右两侧的箭头会流动起来
+  const selIdx = (() => {
+    if (!selectedSegmentId.value) return -1
+    return cols.findIndex(sec =>
+      sortedSegments(sec).some(s => String(s.id) === String(selectedSegmentId.value)))
+  })()
+
   for (let i = 0; i + 1 < cols.length; i++) {
     const y = LAYOUT.padTop + LAYOUT.headerH / 2
     const x1 = colX(i) + LAYOUT.colW + 6
     const x2 = colX(i + 1) - 6
     if (x2 <= x1) continue
     const midX = (x1 + x2) / 2
-    top.push(`<line x1="${x1}" y1="${y}" x2="${midX}" y2="${y}" stroke="#94a3b8" stroke-width="1.4"
-      stroke-dasharray="5 4" marker-end="url(#tlArrow)" />`)
-    top.push(`<line x1="${midX}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8" stroke-width="1.4"
-      stroke-dasharray="5 4" />`)
+    const active = selIdx >= 0 && (i === selIdx - 1 || i === selIdx)
+    const cls = active ? ' gap-active' : ''
+    // 未选中时保留原来的静态箭头；选中时去掉静态箭头，改由移动的三角当箭头
+    const marker = active ? '' : ' marker-end="url(#tlArrow)"'
+    top.push(`<line class="gap-dash${cls}" x1="${x1}" y1="${y}" x2="${midX}" y2="${y}" stroke="#94a3b8"
+      stroke-width="1.4" stroke-dasharray="5 4"${marker} />`)
+    top.push(`<line class="gap-dash${cls}" x1="${midX}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8"
+      stroke-width="1.4" stroke-dasharray="5 4" />`)
+    if (active) {
+      // 两枚灰色箭头沿虚线从左向右匀速行进，轮流出发形成连续流动
+      ;[0, 0.65].forEach(begin => {
+        top.push(`<polygon points="0,-5.5 11,0 0,5.5" fill="#64748b" opacity="0.95"
+          style="pointer-events:none">
+          <animateMotion dur="1.3s" begin="${begin}s" repeatCount="indefinite" rotate="auto"
+            path="M ${x1} ${y} L ${x2} ${y}" />
+        </polygon>`)
+      })
+    }
   }
 
   // 7. 列头（开始名称框）
@@ -984,6 +1018,7 @@ function renderTimeline() {
       ev.stopPropagation()
       if (hasPanned) return
       selectedSegmentId.value = Number(el.dataset.segId)
+      renderTimeline()
     })
   })
   host.querySelectorAll('[data-sec-id]').forEach(el => {
@@ -1361,6 +1396,12 @@ onUnmounted(() => {
 .mermaid-svg-container svg .rel-line { opacity: 0.6; transition: opacity 0.15s ease; }
 .mermaid-svg-container svg .rel-group:hover .rel-line { opacity: 1; }
 /* 白色光点只在鼠标悬停时出现 */
+/* 选中片段时，相邻大段落之间的虚线会流动 */
+@keyframes gapDashFlow { to { stroke-dashoffset: -18; } }
+.mermaid-svg-container svg .gap-dash.gap-active {
+  stroke: #60a5fa;
+  animation: gapDashFlow 0.9s linear infinite;
+}
 .mermaid-svg-container svg .rel-dot { opacity: 0; transition: opacity 0.2s ease; }
 .mermaid-svg-container svg .rel-group:hover .rel-dot { opacity: 0.95; }
 </style>
