@@ -860,6 +860,20 @@ function renderTimeline() {
   }
   const chainColors = ['#16a34a', '#0891b2', '#a855f7', '#dc2626', '#ca8a04', '#2563eb', '#db2777', '#0f766e']
 
+  // 选中的片段 -> 被「带箭头」连线牵到的另一端片段（这些片段外框要淡绿闪烁）
+  const relatedSegIds = new Set()
+  {
+    const selId = selectedSegmentId.value
+    if (selId != null) {
+      rels.forEach(r => {
+        if (Number(r.arrow == null ? 1 : r.arrow) === 0) return
+        if (String(r.fromSegmentId) === String(selId)) relatedSegIds.add(String(r.toSegmentId))
+        else if (String(r.toSegmentId) === String(selId)) relatedSegIds.add(String(r.fromSegmentId))
+      })
+      relatedSegIds.delete(String(selId))
+    }
+  }
+
   // 选中的片段 -> 与它直接相连的连线；链内任一成员相连，整条链都算激活
   const selectedRelIds = new Set()
   const activeChains = new Set()
@@ -968,7 +982,8 @@ function renderTimeline() {
     sortedSegments(sec).forEach((seg, ri) => {
       const b = boxes[seg.id]
       const selected = String(selectedSegmentId.value) === String(seg.id)
-      body.push(`<g data-seg-id="${seg.id}" style="cursor:pointer">
+      const related = relatedSegIds.has(String(seg.id))
+      body.push(`<g data-seg-id="${seg.id}" class="${related ? 'seg-related' : ''}" style="cursor:pointer">
         <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"
           fill="url(#segGrad)" stroke="${selected ? '#f59e0b' : '#4fc3f7'}" stroke-width="${selected ? 2.5 : 1.8}"
           filter="url(#segShadow)" />
@@ -1494,6 +1509,15 @@ onUnmounted(() => {
   stroke: #60a5fa;
   animation: gapDashFlow 0.9s linear infinite;
 }
+/* 选中小片段时，被带箭头连线牵到的其他片段：淡绿色外框闪烁 */
+@keyframes segRelatedFlash {
+  0%, 100% { stroke: #86efac; stroke-width: 2; }
+  50% { stroke: #22c55e; stroke-width: 2.6; }
+}
+.mermaid-svg-container svg .seg-related rect {
+  animation: segRelatedFlash 1.8s ease-in-out infinite;
+}
+
 /* 无箭头链悬停：整条链缓慢闪烁（不做白点流动） */
 @keyframes chainFlash {
   0%, 100% { opacity: 0.6; }
