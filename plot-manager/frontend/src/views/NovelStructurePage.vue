@@ -795,11 +795,12 @@ function renderTimeline() {
       const last = run[run.length - 1]
       const color = first.locationColor || '#94a3b8'
       const x = colX(ci) - 10
-      const y = rowY(first.__row) - 26        // 上方留出标签位置
-      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 34
+      const y = rowY(first.__row) - 22        // 上方留出标签位置
+      // 下沿只留 2px，与下一个区域框之间空出约 12px，边框不会贴在一起
+      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 24
       mid.push(`<rect x="${x}" y="${y}" width="${LAYOUT.colW + 20}" height="${h}" rx="10"
         fill="${esc(color)}" fill-opacity="0.12" stroke="${esc(color)}" stroke-width="1.5" />`)
-      locLabels.push(`<text x="${x + 8}" y="${y + 15}" font-size="11" font-style="italic" font-weight="600"
+      locLabels.push(`<text x="${x + 8}" y="${y + 14}" font-size="11" font-style="italic" font-weight="600"
         fill="${esc(color)}" fill-opacity="0.85" style="pointer-events:none">${esc(first.locationName || '未知地点')}</text>`)
       run = []
     }
@@ -865,7 +866,7 @@ function renderTimeline() {
       d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
     // 白色光点沿路径移动：同一路径上排三个，错开出发时间
-    const dots = [0, 0.9, 1.8].map(begin => `<circle r="3" fill="#ffffff" opacity="0.95" style="pointer-events:none">
+    const dots = [0, 0.9, 1.8].map(begin => `<circle class="rel-dot" r="3" fill="#ffffff" style="pointer-events:none">
         <animateMotion dur="2.7s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
       </circle>`).join('')
 
@@ -1359,6 +1360,9 @@ onUnmounted(() => {
 /* 关系线：默认半透明，鼠标悬停整条线高亮 */
 .mermaid-svg-container svg .rel-line { opacity: 0.6; transition: opacity 0.15s ease; }
 .mermaid-svg-container svg .rel-group:hover .rel-line { opacity: 1; }
+/* 白色光点只在鼠标悬停时出现 */
+.mermaid-svg-container svg .rel-dot { opacity: 0; transition: opacity 0.2s ease; }
+.mermaid-svg-container svg .rel-group:hover .rel-dot { opacity: 0.95; }
 </style>
 
 <style scoped>
