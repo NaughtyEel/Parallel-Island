@@ -711,8 +711,12 @@ function colX(i) {
   return LAYOUT.padX + i * (LAYOUT.colW + LAYOUT.colGap)
 }
 
+// 首行之前额外留出内容高度 10% 的空白（渲染时按实际行数计算）
+let contentShift = 0
+
 function rowY(r) {
-  return LAYOUT.padTop + LAYOUT.headerH + LAYOUT.gapAfterHeader + r * (LAYOUT.segH + LAYOUT.segGap)
+  return LAYOUT.padTop + LAYOUT.headerH + LAYOUT.gapAfterHeader + contentShift +
+    r * (LAYOUT.segH + LAYOUT.segGap)
 }
 
 function esc(text) {
@@ -740,11 +744,17 @@ function wrapLines(text, width, fontSize) {
 function renderTimeline() {
   const host = mermaidSvgContainer.value
   if (!host) return
+  contentShift = 0
   const cols = sortedSections.value
   if (!cols.length) {
     host.innerHTML = ''
     return
   }
+
+  // 先按行数算出内容高度，再整体下移 10%，让首行与列头拉开距离
+  const maxRows = cols.reduce((m, sec) => Math.max(m, sortedSegments(sec).length), 0)
+  const contentSpan = Math.max(1, maxRows) * (LAYOUT.segH + LAYOUT.segGap)
+  contentShift = Math.round(contentSpan * 0.1)
 
   const head = []      // 最底层：竖线
   const mid = []       // 地点框（底色）
@@ -809,6 +819,17 @@ function renderTimeline() {
     const key = [r.fromSegmentId, r.toSegmentId].sort((a, b) => a - b).join('-')
     ;(groups[key] = groups[key] || []).push(r)
   })
+  // 同一片段作为起点/终点的多条线，端点也要错开，否则箭头会叠在一起
+  const outIndex = {}
+  const inIndex = {}
+  rels.forEach(r => {
+    outIndex[r.fromSegmentId] = outIndex[r.fromSegmentId] || []
+    outIndex[r.fromSegmentId].push(r.id)
+    inIndex[r.toSegmentId] = inIndex[r.toSegmentId] || []
+    inIndex[r.toSegmentId].push(r.id)
+  })
+  const SPREAD_Y = 9
+
   rels.forEach((rel, idx) => {
     const a = boxes[rel.fromSegmentId]
     const b = boxes[rel.toSegmentId]
@@ -817,22 +838,28 @@ function renderTimeline() {
     const key = [rel.fromSegmentId, rel.toSegmentId].sort((x, y) => x - y).join('-')
     const peers = groups[key] || [rel]
     const pi = peers.findIndex(x => x.id === rel.id)
-    const spread = (pi - (peers.length - 1) / 2) * 12   // 重合的线左右各偏 12px
+    const spread = (pi - (peers.length - 1) / 2) * 12   // 完全重合的线左右错开
+
+    // 起点/终点分别按同名端点的序号上下错开
+    const outs = outIndex[rel.fromSegmentId] || [rel.id]
+    const ins = inIndex[rel.toSegmentId] || [rel.id]
+    const oi = outs.indexOf(rel.id)
+    const ii = ins.indexOf(rel.id)
+    const offA = (oi - (outs.length - 1) / 2) * SPREAD_Y
+    const offB = (ii - (ins.length - 1) / 2) * SPREAD_Y
 
     let d
     if (a.col === b.col) {
       const xr = a.x + a.w + 16 + spread
-      const yA = a.y + a.h / 2
-      const yB = b.y + b.h / 2
-      const right = yB > yA
+      const yA = a.y + a.h / 2 + offA
+      const yB = b.y + b.h / 2 + offB
       d = `M ${a.x + a.w} ${yA} L ${xr} ${yA} L ${xr} ${yB} L ${b.x + b.w} ${yB}`
-      if (!right) d = `M ${a.x + a.w} ${yA} L ${xr} ${yA} L ${xr} ${yB} L ${b.x + b.w} ${yB}`
     } else {
       const ltr = a.col < b.col
       const x1 = ltr ? a.x + a.w : a.x
       const x2 = ltr ? b.x : b.x + b.w
-      const y1 = a.y + a.h / 2
-      const y2 = b.y + b.h / 2
+      const y1 = a.y + a.h / 2 + offA
+      const y2 = b.y + b.h / 2 + offB
       const midX = (x1 + x2) / 2 + spread
       d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
