@@ -821,16 +821,24 @@ function renderTimeline() {
     const key = [r.fromSegmentId, r.toSegmentId].sort((a, b) => a - b).join('-')
     ;(groups[key] = groups[key] || []).push(r)
   })
-  // 同一片段作为起点/终点的多条线，端点也要错开，否则箭头会叠在一起
-  const outIndex = {}
-  const inIndex = {}
+  // 接线点：同一个片段上所有「出线 + 进线」统一排队错开，
+  // 否则上一条线的终点会和下一条线的起点落在同一点上。
+  const anchors = {}
+  const perSeg = {}
   rels.forEach(r => {
-    outIndex[r.fromSegmentId] = outIndex[r.fromSegmentId] || []
-    outIndex[r.fromSegmentId].push(r.id)
-    inIndex[r.toSegmentId] = inIndex[r.toSegmentId] || []
-    inIndex[r.toSegmentId].push(r.id)
+    // 注意分号：以 ( 开头的下一行会被 ASI 拼成一次调用
+    if (!perSeg[r.fromSegmentId]) perSeg[r.fromSegmentId] = [];
+    perSeg[r.fromSegmentId].push({ relId: r.id, role: 'out' });
+    if (!perSeg[r.toSegmentId]) perSeg[r.toSegmentId] = [];
+    perSeg[r.toSegmentId].push({ relId: r.id, role: 'in' });
   })
-  const SPREAD_Y = 9
+  Object.entries(perSeg).forEach(([segId, list]) => {
+    const n = list.length
+    list.forEach((item, i) => {
+      const off = (i - (n - 1) / 2) * 11
+      anchors[`${segId}-${item.role}-${item.relId}`] = Math.max(-22, Math.min(22, off))
+    })
+  })
 
   // 同一列内的关系（A 在上、B 在下）其右侧竖干会重合，按终点分道错开
   const sameColLane = {}
@@ -854,13 +862,9 @@ function renderTimeline() {
     const pi = peers.findIndex(x => x.id === rel.id)
     const spread = (pi - (peers.length - 1) / 2) * 12   // 完全重合的线左右错开
 
-    // 起点/终点分别按同名端点的序号上下错开
-    const outs = outIndex[rel.fromSegmentId] || [rel.id]
-    const ins = inIndex[rel.toSegmentId] || [rel.id]
-    const oi = outs.indexOf(rel.id)
-    const ii = ins.indexOf(rel.id)
-    const offA = (oi - (outs.length - 1) / 2) * SPREAD_Y
-    const offB = (ii - (ins.length - 1) / 2) * SPREAD_Y
+    // 起点/终点使用上面统一分配的接线点
+    const offA = anchors[`${rel.fromSegmentId}-out-${rel.id}`] || 0
+    const offB = anchors[`${rel.toSegmentId}-in-${rel.id}`] || 0
 
     let d
     if (a.col === b.col) {
@@ -929,14 +933,16 @@ function renderTimeline() {
     top.push(`<line class="gap-dash${cls}" x1="${midX}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8"
       stroke-width="1.4" stroke-dasharray="5 4" />`)
     if (active) {
-      // 两枚灰色箭头沿虚线从左向右匀速行进，轮流出发形成连续流动
-      ;[0, 0.65].forEach(begin => {
-        top.push(`<polygon points="0,-5.5 11,0 0,5.5" fill="#64748b" opacity="0.95"
-          style="pointer-events:none">
-          <animateMotion dur="1.3s" begin="${begin}s" repeatCount="indefinite" rotate="auto"
-            path="M ${x1} ${y} L ${x2} ${y}" />
-        </polygon>`)
-      })
+      // 一枚箭头匀速走完全程；它刚完全离开终点，下一枚立刻从起点进入，
+      // 因此任何时刻打到这条虚线上的箭头都不会超过一个。
+      // 左右两条虚线错开 0.45s 出发，避免看起来像同一根线上挤了两个。
+      const begin = (i % 2 === 0) ? 0 : 0.45
+      top.push(`<polygon points="0,-5.5 11,0 0,5.5" fill="#64748b" opacity="0.95"
+        style="pointer-events:none">
+        <animateMotion dur="1.4s" begin="${begin}s" repeatCount="indefinite" rotate="auto"
+          calcMode="linear" keyTimes="0;1" keyPoints="0;1"
+          path="M ${x1} ${y} L ${x2} ${y}" />
+      </polygon>`)
     }
   }
 
