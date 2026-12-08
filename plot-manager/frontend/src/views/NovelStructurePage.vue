@@ -702,7 +702,7 @@ watch(currentVolumeId, () => {
 const LAYOUT = {
   colW: 190, colGap: 64,
   headerH: 58, endBoxH: 44,
-  segH: 54, segGap: 36,          // 片段之间的上下间距
+  segH: 54, segGap: 40,          // 片段之间的上下间距（需容纳区域框上下留白与框间距）
   padX: 48, padTop: 12,
   gapAfterHeader: 24, gapBeforeEnd: 34, gapBeforeSummary: 14
 }
@@ -795,9 +795,9 @@ function renderTimeline() {
       const last = run[run.length - 1]
       const color = first.locationColor || '#94a3b8'
       const x = colX(ci) - 10
-      const y = rowY(first.__row) - 22        // 上方留出标签位置
-      // 下沿只留 2px，与下一个区域框之间空出约 12px，边框不会贴在一起
-      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 24
+      const y = rowY(first.__row) - 20        // 上方留白（放地点标签）
+      // 下沿留 8px，既不贴片段边框；相邻区域框之间仍空出 40-20-8=12px
+      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 28
       mid.push(`<rect x="${x}" y="${y}" width="${LAYOUT.colW + 20}" height="${h}" rx="10"
         fill="${esc(color)}" fill-opacity="0.12" stroke="${esc(color)}" stroke-width="1.5" />`)
       locLabels.push(`<text x="${x + 8}" y="${y + 14}" font-size="11" font-style="italic" font-weight="600"
