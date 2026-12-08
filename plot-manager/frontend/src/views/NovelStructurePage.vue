@@ -860,6 +860,24 @@ function renderTimeline() {
   }
   const chainColors = ['#16a34a', '#0891b2', '#a855f7', '#dc2626', '#ca8a04', '#2563eb', '#db2777', '#0f766e']
 
+  // 选中的片段 -> 与它直接相连的连线；链内任一成员相连，整条链都算激活
+  const selectedRelIds = new Set()
+  const activeChains = new Set()
+  {
+    const selId = selectedSegmentId.value
+    if (selId != null) {
+      rels.forEach(r => {
+        if (String(r.fromSegmentId) === String(selId) || String(r.toSegmentId) === String(selId)) {
+          selectedRelIds.add(r.id)
+        }
+      })
+      rels.forEach(r => {
+        const c = noArrowChain[r.id]
+        if (c != null && selectedRelIds.has(r.id)) activeChains.add(c)
+      })
+    }
+  }
+
   // 接线点：同一个片段上所有「出线 + 进线」统一排队错开，
   // 否则上一条线的终点会和下一条线的起点落在同一点上。
   const anchors = {}
@@ -933,8 +951,11 @@ function renderTimeline() {
         <animateMotion dur="2.7s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
       </circle>`).join('')
 
+    const active = selectedRelIds.has(rel.id)
     const chainAttr = chainIdx != null ? ` data-chain="c${chainIdx}"` : ''
-    relLayer.push(`<g class="rel-group${noArrow ? ' rel-noarrow' : ''}" data-rel-id="${rel.id}"${chainAttr} style="cursor:pointer">
+    const activeCls = active ? ' rel-active' : ''
+    const chainCls = (chainIdx != null && activeChains.has(chainIdx)) ? ' chain-flash' : ''
+    relLayer.push(`<g class="rel-group${noArrow ? ' rel-noarrow' : ''}${activeCls}${chainCls}" data-rel-id="${rel.id}"${chainAttr} style="cursor:pointer">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke" />
       <path class="rel-line" d="${d}" fill="none" stroke="${color}" stroke-width="2"
         ${noArrow ? '' : 'marker-end="url(#tlArrow)"'} />
@@ -1486,6 +1507,9 @@ onUnmounted(() => {
 }
 .mermaid-svg-container svg .rel-dot { opacity: 0; transition: opacity 0.2s ease; }
 .mermaid-svg-container svg .rel-group:hover .rel-dot { opacity: 0.95; }
+/* 选中小片段时：它关联的带箭头连线自动显示流动白点 */
+.mermaid-svg-container svg .rel-group.rel-active .rel-dot { opacity: 0.95; }
+.mermaid-svg-container svg .rel-group.rel-active .rel-line { opacity: 1; stroke-width: 2.6; }
 </style>
 
 <style scoped>
