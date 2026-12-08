@@ -14,15 +14,15 @@ static func label(txt: String, size: int, col := Color.WHITE) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-static func button(txt: String, size := 18) -> Button:
+static func button(txt: String, size := 26) -> Button:
 	var b := Button.new()
 	b.text = txt
 	b.add_theme_font_size_override("font_size", size)
-	b.custom_minimum_size = Vector2(0, 42)
+	b.custom_minimum_size = Vector2(0, 60)
 	b.focus_mode = Control.FOCUS_NONE
 	return b
 
-static func panel(col: Color, border := Color(1, 1, 1, 0.14), radius := 12) -> PanelContainer:
+static func panel(col: Color, border := Color(1, 1, 1, 0.14), radius := 16) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = col
@@ -31,6 +31,25 @@ static func panel(col: Color, border := Color(1, 1, 1, 0.14), radius := 12) -> P
 	sb.set_corner_radius_all(radius)
 	p.add_theme_stylebox_override("panel", sb)
 	return p
+
+static func padded(parent: Control, h := 24, v := 20, ignore_mouse := false) -> MarginContainer:
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", h)
+	m.add_theme_constant_override("margin_right", h)
+	m.add_theme_constant_override("margin_top", v)
+	m.add_theme_constant_override("margin_bottom", v)
+	if ignore_mouse:
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(m)
+	return m
+
+static func centered(parent: Control, child: Control) -> CenterContainer:
+	var cc := CenterContainer.new()
+	full(cc)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(cc)
+	cc.add_child(child)
+	return cc
 
 static func full(n: Control) -> void:
 	n.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -43,6 +62,7 @@ static func dimmer() -> ColorRect:
 	var r := ColorRect.new()
 	r.color = Color(0, 0, 0, 0.66)
 	r.mouse_filter = Control.MOUSE_FILTER_STOP
+	full(r)
 	return r
 
 static func vgrad(top: Color, bottom: Color) -> TextureRect:

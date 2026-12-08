@@ -138,6 +138,51 @@ func chapter_title() -> String:
 func current_event() -> Dictionary:
 	return events.get(current_id, {})
 
+func find_branch(branch_id: String) -> Dictionary:
+	for eid in events.keys():
+		var nodes: Array = events[eid].get("nodes", [])
+		for i in nodes.size():
+			var n = nodes[i]
+			if n is Dictionary and str(n.get("type", "")) == "branch" and str(n.get("id", "")) == branch_id:
+				return {"event": str(eid), "index": i}
+	return {}
+
+func restore_from_game(reset_stage := false) -> bool:
+	var eid := Game.event_id
+	if eid == "" or not events.has(eid):
+		return false
+	current_id = eid
+	for fid in flows.keys():
+		var ev_list: Array = flows[fid].get("events", [])
+		if ev_list.has(eid):
+			flow_id = str(fid)
+			break
+	if not Game.seen_events.has(eid):
+		Game.seen_events.append(eid)
+	Game.add_flag("ev:" + eid, true)
+	var ev: Dictionary = events[eid]
+	if reset_stage or str(Game.stage.get("bg", "")) == "":
+		var ts: Array = ev.get("time_slots", [])
+		if ts.size() > 0:
+			Game.time_slot = str(ts[0])
+		var loc := str(ev.get("location", ""))
+		var arrive := str(ev.get("arrive_location", ""))
+		if arrive != "":
+			Game.location = arrive
+		elif loc != "":
+			Game.location = loc
+		var scene_id := str(ev.get("scene", ""))
+		if scene_id != "":
+			Game.stage["bg"] = scene_id
+			var sky := str(ev.get("sky", ""))
+			if sky != "":
+				Game.stage["sky"] = sky
+		Game.stage["chars"] = ev.get("chars", []).duplicate(true)
+		Game.stage["props"] = ev.get("props", []).duplicate(true)
+	Audio.play(str(ev.get("bgm", "")))
+	event_started.emit(ev)
+	return true
+
 func list_branches() -> Array:
 	var out: Array = []
 	for eid in events.keys():
