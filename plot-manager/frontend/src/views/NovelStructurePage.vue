@@ -756,12 +756,14 @@ function renderTimeline() {
   const contentSpan = Math.max(1, maxRows) * (LAYOUT.segH + LAYOUT.segGap)
   contentShift = Math.round(contentSpan * 0.06)
 
+  // 层级（从下到上）：
+  //   竖线 → 区域框底色 → 关系连线 → 片段盒子 → 列头/结尾/虚线箭头 → 区域名称
   const head = []      // 最底层：竖线
   const mid = []       // 地点框（底色）
   const boxes = {}     // segmentId -> 位置
   const body = []      // 片段盒子
-  const top = []       // 列头、齿轮、结尾框、总结、地点文字（置顶）
-  const relLayer = []  // 关系线
+  const top = []       // 列头、齿轮、结尾框、总结、虚线箭头
+  const relLayer = []  // 关系线（压在片段下面、区域框上面）
 
   // 1. 计算每列片段位置
   let contentBottom = rowY(0) + LAYOUT.segH
@@ -1013,8 +1015,8 @@ function renderTimeline() {
     </defs>
     ${head.join('\n')}
     ${mid.join('\n')}
-    ${body.join('\n')}
     ${relLayer.join('\n')}
+    ${body.join('\n')}
     ${top.join('\n')}
     ${locLabels.join('\n')}
   </svg>`
