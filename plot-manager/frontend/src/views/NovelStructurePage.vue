@@ -866,7 +866,7 @@ function renderTimeline() {
     const selId = selectedSegmentId.value
     if (selId != null) {
       rels.forEach(r => {
-        if (Number(r.arrow == null ? 1 : r.arrow) === 0) return
+        // 带箭头、无箭头都算：只要这条线有一端是选中片段，另一端就点亮
         if (String(r.fromSegmentId) === String(selId)) relatedSegIds.add(String(r.toSegmentId))
         else if (String(r.toSegmentId) === String(selId)) relatedSegIds.add(String(r.fromSegmentId))
       })
@@ -1511,11 +1511,13 @@ onUnmounted(() => {
 }
 /* 选中小片段时，被带箭头连线牵到的其他片段：淡绿色外框闪烁 */
 @keyframes segRelatedFlash {
-  0%, 100% { stroke: #86efac; stroke-width: 2; }
-  50% { stroke: #22c55e; stroke-width: 2.6; }
+  0%   { stroke: #bbf7d0; stroke-width: 2; }
+  35%  { stroke: #16a34a; stroke-width: 3.2; }
+  100% { stroke: #22c55e; stroke-width: 2.2; }
 }
+/* 只闪一次，随后保持绿色（fill-mode both 把最后一帧留下来） */
 .mermaid-svg-container svg .seg-related rect {
-  animation: segRelatedFlash 1.8s ease-in-out infinite;
+  animation: segRelatedFlash 0.9s ease-out 1 both;
 }
 
 /* 无箭头链悬停：整条链缓慢闪烁（不做白点流动） */
