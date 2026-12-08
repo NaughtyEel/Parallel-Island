@@ -933,15 +933,16 @@ function renderTimeline() {
     top.push(`<line class="gap-dash${cls}" x1="${midX}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8"
       stroke-width="1.4" stroke-dasharray="5 4" />`)
     if (active) {
-      // 一枚箭头匀速走完全程；它刚完全离开终点，下一枚立刻从起点进入，
-      // 因此任何时刻打到这条虚线上的箭头都不会超过一个。
-      // 左右两条虚线错开 0.45s 出发，避免看起来像同一根线上挤了两个。
-      const begin = (i % 2 === 0) ? 0 : 0.45
-      top.push(`<polygon points="0,-5.5 11,0 0,5.5" fill="#64748b" opacity="0.95"
-        style="pointer-events:none">
-        <animateMotion dur="1.4s" begin="${begin}s" repeatCount="indefinite" rotate="auto"
+      // 单枚箭头匀速走完整条虚线：
+      //  · 起点 6% 的路程内淡入，终点前 6% 淡出，不会“啪”地消失或凭空出现；
+      //  · 走完立刻从起点重新淡入，中间没有停顿；
+      //  · 所有虚线同相位出发，左右两组箭头严格同步。
+      top.push(`<polygon points="0,-5.5 11,0 0,5.5" fill="#64748b" style="pointer-events:none">
+        <animateMotion dur="1.4s" begin="0s" repeatCount="indefinite" rotate="auto"
           calcMode="linear" keyTimes="0;1" keyPoints="0;1"
           path="M ${x1} ${y} L ${x2} ${y}" />
+        <animate attributeName="opacity" dur="1.4s" begin="0s" repeatCount="indefinite"
+          calcMode="linear" values="0;1;1;0" keyTimes="0;0.07;0.93;1" />
       </polygon>`)
     }
   }
