@@ -702,7 +702,7 @@ watch(currentVolumeId, () => {
 const LAYOUT = {
   colW: 190, colGap: 64,
   headerH: 58, endBoxH: 44,
-  segH: 54, segGap: 34,          // 片段之间的上下间距（原来 18 太挤）
+  segH: 54, segGap: 36,          // 片段之间的上下间距
   padX: 48, padTop: 12,
   gapAfterHeader: 24, gapBeforeEnd: 34, gapBeforeSummary: 14
 }
@@ -754,7 +754,7 @@ function renderTimeline() {
   // 先按行数算出内容高度，再整体下移 10%，让首行与列头拉开距离
   const maxRows = cols.reduce((m, sec) => Math.max(m, sortedSegments(sec).length), 0)
   const contentSpan = Math.max(1, maxRows) * (LAYOUT.segH + LAYOUT.segGap)
-  contentShift = Math.round(contentSpan * 0.1)
+  contentShift = Math.round(contentSpan * 0.06)
 
   const head = []      // 最底层：竖线
   const mid = []       // 地点框（底色）
@@ -773,12 +773,13 @@ function renderTimeline() {
     })
   })
 
-  const endBoxY = contentBottom + LAYOUT.gapBeforeEnd
+  // 每列结尾框的位置：紧跟本列最后一个片段，不再跨列对齐
+  const endYOf = (segs) => (segs.length ? rowY(segs.length - 1) + LAYOUT.segH : rowY(0)) + LAYOUT.gapBeforeEnd
 
   // 2. 竖线
   cols.forEach((sec, ci) => {
     const x = colX(ci) + LAYOUT.colW / 2
-    head.push(`<line x1="${x}" y1="${LAYOUT.padTop + LAYOUT.headerH}" x2="${x}" y2="${endBoxY}"
+    head.push(`<line x1="${x}" y1="${LAYOUT.padTop + LAYOUT.headerH}" x2="${x}" y2="${endYOf(sortedSegments(sec))}"
       stroke="#ddd6fe" stroke-width="1.5" />`)
   })
 
@@ -863,11 +864,17 @@ function renderTimeline() {
       const midX = (x1 + x2) / 2 + spread
       d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
-    // 透明加粗路径用于点击，避免 2px 线太难点
-    relLayer.push(`<path d="${d}" fill="none" stroke="transparent" stroke-width="14"
-      style="pointer-events:stroke;cursor:pointer" data-rel-id="${rel.id}" />`)
-    relLayer.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2"
-      marker-end="url(#tlArrow)" style="pointer-events:none" data-rel-id="${rel.id}" />`)
+    // 白色光点沿路径移动：同一路径上排三个，错开出发时间
+    const dots = [0, 0.9, 1.8].map(begin => `<circle r="3" fill="#ffffff" opacity="0.95" style="pointer-events:none">
+        <animateMotion dur="2.7s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
+      </circle>`).join('')
+
+    relLayer.push(`<g class="rel-group" data-rel-id="${rel.id}" style="cursor:pointer">
+      <path d="${d}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke" />
+      <path class="rel-line" d="${d}" fill="none" stroke="${color}" stroke-width="2"
+        marker-end="url(#tlArrow)" />
+      ${dots}
+    </g>`)
   })
 
   // 5. 片段盒子
@@ -918,10 +925,12 @@ function renderTimeline() {
     }
   })
 
-  // 8. 列尾（结束名称框）+ 结尾总结
-  let summaryBottom = endBoxY + LAYOUT.endBoxH
+  // 8. 列尾（结束名称框）+ 结尾总结：各自跟随本列最后一个片段
+  let summaryBottom = 0
   cols.forEach((sec, ci) => {
     const x = colX(ci)
+    const endBoxY = endYOf(sortedSegments(sec))
+    summaryBottom = Math.max(summaryBottom, endBoxY + LAYOUT.endBoxH)
     top.push(`<g data-sec-id="${sec.id}" style="cursor:pointer">
       <rect x="${x}" y="${endBoxY}" width="${LAYOUT.colW}" height="${LAYOUT.endBoxH}" rx="8"
         fill="#ede9fe" stroke="#ddd6fe" stroke-width="1.5" />
@@ -984,7 +993,7 @@ function renderTimeline() {
       if (sec) editSection(sec)
     })
   })
-  host.querySelectorAll('[data-rel-id]').forEach(el => {
+  host.querySelectorAll('.rel-group').forEach(el => {
     el.addEventListener('click', (ev) => {
       ev.stopPropagation()
       ev.preventDefault()
@@ -1346,6 +1355,10 @@ onUnmounted(() => {
 <style>
 .section-gear circle { transition: fill 0.15s ease; }
 .section-gear:hover circle { fill: #dbeafe; }
+
+/* 关系线：默认半透明，鼠标悬停整条线高亮 */
+.mermaid-svg-container svg .rel-line { opacity: 0.6; transition: opacity 0.15s ease; }
+.mermaid-svg-container svg .rel-group:hover .rel-line { opacity: 1; }
 </style>
 
 <style scoped>
