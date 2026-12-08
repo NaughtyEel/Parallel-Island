@@ -754,7 +754,7 @@ function renderTimeline() {
   // 先按行数算出内容高度，再整体下移 10%，让首行与列头拉开距离
   const maxRows = cols.reduce((m, sec) => Math.max(m, sortedSegments(sec).length), 0)
   const contentSpan = Math.max(1, maxRows) * (LAYOUT.segH + LAYOUT.segGap)
-  contentShift = Math.round(contentSpan * 0.06)
+  contentShift = Math.round(contentSpan * 0.04)
 
   // 层级（从下到上）：
   //   竖线 → 区域框底色 → 关系连线 → 片段盒子 → 列头/结尾/虚线箭头 → 区域名称
