@@ -829,6 +829,37 @@ function renderTimeline() {
     const key = [r.fromSegmentId, r.toSegmentId].sort((a, b) => a - b).join('-')
     ;(groups[key] = groups[key] || []).push(r)
   })
+  // ── 无箭头「链」：同列相邻片段之间连续的无箭头连线视为一组，同组同色 ──
+  const noArrowChain = {}        // relId -> chainIndex
+  const chainOrder = []
+  {
+    const byStart = {}
+    const incoming = new Set()
+    rels.forEach(r => {
+      const noA = Number(r.arrow == null ? 1 : r.arrow) === 0
+      const a = boxes[r.fromSegmentId]
+      const b = boxes[r.toSegmentId]
+      if (!noA || !a || !b) return
+      if (a.col !== b.col || b.row !== a.row + 1) return
+      byStart[r.fromSegmentId] = r
+      incoming.add(r.toSegmentId)
+    })
+    const visited = new Set()
+    Object.keys(byStart).map(Number).sort((x, y) => x - y).forEach(startId => {
+      if (incoming.has(startId)) return            // 有上游，不是链头
+      let cur = byStart[startId]
+      if (!cur || visited.has(cur.id)) return
+      const idx = chainOrder.length
+      chainOrder.push(idx)
+      while (cur && !visited.has(cur.id)) {
+        visited.add(cur.id)
+        noArrowChain[cur.id] = idx
+        cur = byStart[cur.toSegmentId]             // 顺着往下接
+      }
+    })
+  }
+  const chainColors = ['#16a34a', '#0891b2', '#a855f7', '#dc2626', '#ca8a04', '#2563eb', '#db2777', '#0f766e']
+
   // 接线点：同一个片段上所有「出线 + 进线」统一排队错开，
   // 否则上一条线的终点会和下一条线的起点落在同一点上。
   const anchors = {}
@@ -867,7 +898,10 @@ function renderTimeline() {
     const b = boxes[rel.toSegmentId]
     if (!a || !b) return
     const noArrow = Number(rel.arrow == null ? 1 : rel.arrow) === 0
-    const color = relColors[idx % relColors.length]
+    const chainIdx = noArrowChain[rel.id]
+    const color = chainIdx != null
+      ? chainColors[chainIdx % chainColors.length]
+      : relColors[idx % relColors.length]
     const key = [rel.fromSegmentId, rel.toSegmentId].sort((x, y) => x - y).join('-')
     const peers = (groups[key] || [rel]).filter(r => Number(r.arrow == null ? 1 : r.arrow) !== 0)
     const pi = peers.findIndex(x => x.id === rel.id)
@@ -894,12 +928,13 @@ function renderTimeline() {
       const midX = (x1 + x2) / 2 + spread
       d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
-    // 白色光点沿路径移动：同一路径上排三个，错开出发时间
-    const dots = [0, 0.9, 1.8].map(begin => `<circle class="rel-dot" r="3" fill="#ffffff" style="pointer-events:none">
+    // 无箭头的线不显示流动白点（悬停时整组缓慢闪烁，见 CSS）
+    const dots = noArrow ? '' : [0, 0.9, 1.8].map(begin => `<circle class="rel-dot" r="3" fill="#ffffff" style="pointer-events:none">
         <animateMotion dur="2.7s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
       </circle>`).join('')
 
-    relLayer.push(`<g class="rel-group" data-rel-id="${rel.id}" style="cursor:pointer">
+    const chainAttr = chainIdx != null ? ` data-chain="c${chainIdx}"` : ''
+    relLayer.push(`<g class="rel-group${noArrow ? ' rel-noarrow' : ''}" data-rel-id="${rel.id}"${chainAttr} style="cursor:pointer">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke" />
       <path class="rel-line" d="${d}" fill="none" stroke="${color}" stroke-width="2"
         ${noArrow ? '' : 'marker-end="url(#tlArrow)"'} />
@@ -1048,6 +1083,18 @@ function renderTimeline() {
       if (sec) editSection(sec)
     })
   })
+  // 无箭头链：鼠标进入任一成员，整条链一起缓慢闪烁
+  host.querySelectorAll('.rel-group[data-chain]').forEach(el => {
+    const chain = el.dataset.chain
+    const members = () => host.querySelectorAll(`.rel-group[data-chain="${chain}"]`)
+    el.addEventListener('mouseenter', () => {
+      members().forEach(m => m.classList.add('chain-flash'))
+    })
+    el.addEventListener('mouseleave', () => {
+      members().forEach(m => m.classList.remove('chain-flash'))
+    })
+  })
+
   host.querySelectorAll('.rel-group').forEach(el => {
     el.addEventListener('click', (ev) => {
       ev.stopPropagation()
@@ -1425,6 +1472,17 @@ onUnmounted(() => {
 .mermaid-svg-container svg .gap-dash.gap-active {
   stroke: #60a5fa;
   animation: gapDashFlow 0.9s linear infinite;
+}
+/* 无箭头链悬停：整条链缓慢闪烁（不做白点流动） */
+@keyframes chainFlash {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+.mermaid-svg-container svg .rel-group.chain-flash .rel-line {
+  animation: chainFlash 2.4s ease-in-out infinite;
+}
+.mermaid-svg-container svg .rel-group.chain-flash .rel-line {
+  stroke-width: 2.6;
 }
 .mermaid-svg-container svg .rel-dot { opacity: 0; transition: opacity 0.2s ease; }
 .mermaid-svg-container svg .rel-group:hover .rel-dot { opacity: 0.95; }
