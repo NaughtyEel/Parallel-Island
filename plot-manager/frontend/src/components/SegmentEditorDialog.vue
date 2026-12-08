@@ -60,7 +60,7 @@
       </div>
 
       <div class="ed-row">
-        <label class="ed-label">背景故事</label>
+        <label class="ed-label">背景 / 设定</label>
         <el-input
           v-model="form.backgroundStory"
           type="textarea"
@@ -70,6 +70,27 @@
           placeholder="心理活动、伏笔、设定补充"
           @input="markDirty"
         />
+      </div>
+
+      <!-- 关联图片：可上传并给每张图命名 -->
+      <div class="ed-row ed-images">
+        <div class="ed-sug-head" @click="imgOpen = !imgOpen">
+          <span class="ed-sug-title">
+            关联图片
+            <span v-if="images.length" class="ed-sug-count">（{{ images.length }}）</span>
+          </span>
+          <span class="ed-sug-toggle">{{ imgOpen ? '收起 ▲' : '展开 ▼' }}</span>
+        </div>
+        <div v-if="imgOpen" class="ed-img-body">
+          <div v-if="!images.length" class="ed-sug-empty">还没有图片</div>
+          <div v-for="img in images" :key="img.id" class="ed-img-card">
+            <img :src="imgSrc(img.image)" alt="" @click="previewImg(img)" />
+            <el-input v-model="img.name" size="small" placeholder="图片名称" @change="renameImage(img)" />
+            <el-button size="small" text type="danger" :disabled="isGuest" @click="removeImage(img)">删除</el-button>
+          </div>
+          <el-button v-if="!isGuest" class="ed-img-add" :loading="imgUploading" @click="pickImage">＋ 添加图片</el-button>
+        </div>
+        <input ref="imgFileRef" type="file" accept="image/*" style="display:none" @change="onImageFile" />
       </div>
 
       <!-- 片段建议：点击标题栏下拉展开，完整正文 + 审核状态 -->
@@ -168,6 +189,99 @@ const loading = ref(false)
 const loadedId = ref(null)
 
 // ---- 片段建议 ----
+const images = ref([])
+const imgOpen = ref(false)
+const imgUploading = ref(false)
+const imgFileRef = ref(null)
+
+function imgSrc(src) {
+  if (!src) return ''
+  if (src.startsWith('/api/')) {
+    return import.meta.env.BASE_URL.replace(/\/$/, '') + src
+  }
+  return src
+}
+
+async function loadImages() {
+  if (!props.segmentId) { images.value = []; return }
+  try {
+    images.value = await http.get(`/segment/${props.segmentId}/images`) || []
+  } catch (e) {
+    images.value = []
+  }
+}
+
+function pickImage() {
+  imgFileRef.value?.click()
+}
+
+async function onImageFile(ev) {
+  const file = ev.target.files?.[0]
+  if (!file) return
+  imgUploading.value = true
+  try {
+    const blob = await compressImage(file)
+    const fd = new FormData()
+    fd.append('file', blob, (file.name || 'image').replace(/\.[^.]+$/, '') + '.webp')
+    const up = await http.post('/files', fd)
+    await http.post(`/segment/${props.segmentId}/image`, {
+      name: (file.name || '图片').replace(/\.[^.]+$/, ''),
+      image: up.url
+    })
+    await loadImages()
+    imgOpen.value = true
+    ElMessage.success('已添加图片')
+  } catch (e) {
+    ElMessage.error('上传失败：' + (e?.message || e))
+  } finally {
+    imgUploading.value = false
+    ev.target.value = ''
+  }
+}
+
+function compressImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const max = 1600
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        const w = Math.round(img.width * scale)
+        const h = Math.round(img.height * scale)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h)
+        canvas.toBlob((blob) => resolve(blob), 'image/webp', 0.9)
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+async function renameImage(img) {
+  try {
+    await http.put(`/segment/image/${img.id}`, { name: img.name })
+  } catch (e) {
+    ElMessage.error('重命名失败：' + (e?.message || e))
+  }
+}
+
+async function removeImage(img) {
+  try {
+    await http.delete(`/segment/image/${img.id}`)
+    await loadImages()
+  } catch (e) {
+    ElMessage.error('删除失败：' + (e?.message || e))
+  }
+}
+
+function previewImg(img) {
+  window.open(imgSrc(img.image), '_blank')
+}
+
 const suggestions = ref([])
 const sugOpen = ref(false)
 const sugAuthor = ref(localStorage.getItem('plot.sugAuthor') || '')
@@ -210,6 +324,7 @@ async function submitSuggestion() {
     })
     sugContent.value = ''
     await loadSuggestions()
+    await loadImages()
     ElMessage.success('已提交，感谢补充')
   } catch (e) {
     ElMessage.error('提交失败：' + (e?.message || e))
@@ -276,6 +391,7 @@ async function load() {
     editing.value = false
     loadedId.value = d.id
     await loadSuggestions()
+    await loadImages()
   } finally {
     loading.value = false
   }
@@ -425,6 +541,15 @@ watch(() => props.modelValue, (v) => { if (v) load() })
 .ed-desc :deep(.el-textarea__inner) { font-family: inherit; line-height: 1.75; min-height: 190px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
+.ed-images { flex: 0 0 auto; }
+.ed-img-body { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.ed-img-card {
+  width: 150px; display: flex; flex-direction: column; gap: 4px;
+  border: 1px solid #e3ebf5; border-radius: 8px; padding: 6px; background: #fbfdff;
+}
+.ed-img-card img { width: 100%; height: 96px; object-fit: cover; border-radius: 6px; cursor: zoom-in; background: #f1f5f9; }
+.ed-img-card :deep(.el-button) { margin-left: 0; }
+.ed-img-add { height: 120px; width: 150px; border-style: dashed; }
 .ed-sug { flex: 0 0 auto; border-top: 1px dashed rgba(180, 195, 215, 0.55); padding-top: 8px; }
 .ed-sug-head {
   display: flex; align-items: center; justify-content: space-between;

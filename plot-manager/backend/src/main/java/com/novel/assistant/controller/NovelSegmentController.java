@@ -6,6 +6,7 @@ import com.novel.assistant.dto.SegmentDetailDTO;
 import com.novel.assistant.entity.NovelSegment;
 import com.novel.assistant.entity.WorldView;
 import com.novel.assistant.repository.NovelSegmentRepository;
+import com.novel.assistant.repository.SegmentImageRepository;
 import com.novel.assistant.repository.SegmentRelationRepository;
 import com.novel.assistant.repository.WorldViewRepository;
 import com.novel.assistant.service.WorkService;
@@ -35,17 +36,20 @@ public class NovelSegmentController {
     private final WorldViewRepository worldViewRepository;
     private final SegmentRelationRepository segmentRelationRepository;
     private final com.novel.assistant.repository.SegmentSuggestionRepository suggestionRepository;
+    private final SegmentImageRepository segmentImageRepository;
     private final WorkService workService;
 
     public NovelSegmentController(NovelSegmentRepository novelSegmentRepository,
                                   WorldViewRepository worldViewRepository,
                                   SegmentRelationRepository segmentRelationRepository,
                                   com.novel.assistant.repository.SegmentSuggestionRepository suggestionRepository,
+                                  SegmentImageRepository segmentImageRepository,
                                   WorkService workService) {
         this.novelSegmentRepository = novelSegmentRepository;
         this.worldViewRepository = worldViewRepository;
         this.segmentRelationRepository = segmentRelationRepository;
         this.suggestionRepository = suggestionRepository;
+        this.segmentImageRepository = segmentImageRepository;
         this.workService = workService;
     }
 
@@ -156,6 +160,7 @@ public class NovelSegmentController {
         // 先刷新作品更新时间，再删（删完就查不到所属作品了）
         workService.touchBySegment(id);
         suggestionRepository.deleteBySegmentId(id);
+        segmentImageRepository.deleteBySegmentId(id);
         // Manually clean join-table orphans and segment-relation references
         segmentRelationRepository.deleteByFromSegmentIdOrToSegmentId(id, id);
         novelSegmentRepository.deleteById(id);

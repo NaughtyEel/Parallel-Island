@@ -156,3 +156,13 @@ CREATE TABLE IF NOT EXISTS segment_backup (
   created_at INTEGER,
   reason TEXT DEFAULT 'idle'
 );
+
+-- 片段关联图片（设定图/参考图/截图），名称可自定义
+CREATE TABLE IF NOT EXISTS segment_image (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  segment_id INTEGER NOT NULL,
+  name TEXT DEFAULT '',
+  image TEXT DEFAULT '',
+  order_num INTEGER DEFAULT 1,
+  created_at INTEGER
+);
