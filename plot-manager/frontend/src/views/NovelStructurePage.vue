@@ -831,6 +831,7 @@ function renderTimeline() {
   })
   // ── 无箭头「链」：同列相邻片段之间连续的无箭头连线视为一组，同组同色 ──
   const noArrowChain = {}        // relId -> chainIndex
+  const chainMembers = {}        // chainIndex -> Set(segmentId) 该链涉及的所有片段
   const chainOrder = []
   {
     const byStart = {}
@@ -851,9 +852,12 @@ function renderTimeline() {
       if (!cur || visited.has(cur.id)) return
       const idx = chainOrder.length
       chainOrder.push(idx)
+      chainMembers[idx] = new Set()
       while (cur && !visited.has(cur.id)) {
         visited.add(cur.id)
         noArrowChain[cur.id] = idx
+        chainMembers[idx].add(String(cur.fromSegmentId))
+        chainMembers[idx].add(String(cur.toSegmentId))
         cur = byStart[cur.toSegmentId]             // 顺着往下接
       }
     })
@@ -865,10 +869,22 @@ function renderTimeline() {
   {
     const selId = selectedSegmentId.value
     if (selId != null) {
+      const selKey = String(selId)
       rels.forEach(r => {
-        // 带箭头、无箭头都算：只要这条线有一端是选中片段，另一端就点亮
-        if (String(r.fromSegmentId) === String(selId)) relatedSegIds.add(String(r.toSegmentId))
-        else if (String(r.toSegmentId) === String(selId)) relatedSegIds.add(String(r.fromSegmentId))
+        const from = String(r.fromSegmentId)
+        const to = String(r.toSegmentId)
+        const chainIdx = noArrowChain[r.id]
+        if (chainIdx != null) {
+          // 无箭头绿链：整条链上的片段一起点亮（选 C，A、B 也亮）
+          const members = chainMembers[chainIdx]
+          if (members && (members.has(selKey))) {
+            members.forEach(id => relatedSegIds.add(id))
+          }
+          return
+        }
+        // 带箭头：只点亮另一端
+        if (from === selKey) relatedSegIds.add(to)
+        else if (to === selKey) relatedSegIds.add(from)
       })
       relatedSegIds.delete(String(selId))
     }
@@ -1511,9 +1527,9 @@ onUnmounted(() => {
 }
 /* 选中小片段时，被带箭头连线牵到的其他片段：淡绿色外框闪烁 */
 @keyframes segRelatedFlash {
-  0%   { stroke: #bbf7d0; stroke-width: 2; }
-  35%  { stroke: #16a34a; stroke-width: 3.2; }
-  100% { stroke: #22c55e; stroke-width: 2.2; }
+  0%   { stroke: #dcfce7; stroke-width: 2; }
+  40%  { stroke: #4ade80; stroke-width: 3; }
+  100% { stroke: #4ade80; stroke-width: 2.2; }
 }
 /* 只闪一次，随后保持绿色（fill-mode both 把最后一帧留下来） */
 .mermaid-svg-container svg .seg-related rect {
