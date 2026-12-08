@@ -40,6 +40,10 @@ public class NovelSegment {
     @Column(name = "order_num")
     private Integer orderNum = 1;
 
+    /** 最近一次内容修改时间，用于空闲自动备份 */
+    @Column(name = "updated_at")
+    private Long updatedAt;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "segment_world_view",
             joinColumns = @JoinColumn(name = "segment_id"),
@@ -98,6 +102,14 @@ public class NovelSegment {
 
     public void setLocationId(Long locationId) {
         this.locationId = locationId;
+    }
+
+    public Long getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Long updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     public Integer getOrderNum() {

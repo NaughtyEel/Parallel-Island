@@ -141,3 +141,17 @@ CREATE TABLE IF NOT EXISTS segment_suggestion (
   resolved INTEGER DEFAULT 0,
   status INTEGER DEFAULT 0
 );
+
+-- 片段最近修改时间（用于「长时间无操作后自动备份」）
+-- 注：novel_segment.updated_at 由 WorkSchemaMigration 为老库补列
+CREATE TABLE IF NOT EXISTS segment_backup (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  segment_id INTEGER NOT NULL,
+  title TEXT,
+  description TEXT,
+  background_story TEXT,
+  location_id INTEGER,
+  order_num INTEGER,
+  created_at INTEGER,
+  reason TEXT DEFAULT 'idle'
+);

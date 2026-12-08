@@ -8,4 +8,5 @@ import java.util.List;
 public interface NovelSegmentRepository extends JpaRepository<NovelSegment, Long> {
     List<NovelSegment> findBySectionIdOrderByOrderNumAscIdAsc(Long sectionId);
     List<NovelSegment> findBySectionIdInOrderBySectionIdAscOrderNumAscIdAsc(List<Long> sectionIds);
+    List<NovelSegment> findTop10ByUpdatedAtIsNotNullOrderByUpdatedAtDesc();
 }

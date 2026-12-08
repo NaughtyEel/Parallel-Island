@@ -301,18 +301,10 @@
 import { ref, reactive, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 import { Plus, Minus, Connection, Warning, Aim, ChatDotRound } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import mermaid from 'mermaid'
 import http from '../api'
 import { isGuest } from '../store/auth'
 import SegmentDetailPanel from '../components/SegmentDetailPanel.vue'
 import SegmentEditorDialog from '../components/SegmentEditorDialog.vue'
-
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'default',
-  securityLevel: 'loose',
-  sequence: { useMaxWidth: false, noteMargin: 38, boxMargin: 18, actorMargin: 70, actorWidth: 130, messageMargin: 55 }
-})
 
 const parts = ref([])
 const currentPartId = ref(null)
@@ -587,7 +579,7 @@ async function loadParts(reset = false) {
     timeline.value = null
     renderedRelations.value = []
     await nextTick()
-    await renderMermaid()
+    renderTimeline()
     return
   }
   parts.value = await http.get('/novel/part', { params: { workId: currentWorkId.value } }) || []
@@ -599,7 +591,7 @@ async function loadParts(reset = false) {
     timeline.value = null
     renderedRelations.value = []
     await nextTick()
-    await renderMermaid()
+    renderTimeline()
     return
   }
   currentPartId.value = parts.value[0].id
@@ -647,7 +639,7 @@ async function loadTimeline(immediate = false) {
     } catch (e) {
       renderedRelations.value = []
     }
-    await renderMermaid()
+    renderTimeline()
     // 任何改动都会刷新作品的“最后更新时间”
     await refreshWorkTime()
   }
@@ -701,609 +693,231 @@ watch(currentVolumeId, () => {
   }
 })
 
-// 构建 mermaid 定义 - 显示当前部的所有卷，每卷一列（participant）
-function buildMermaidDef() {
-  if (!sections.value || !sections.value.length) return { def: '', flat: [], volumes: [] }
-  const secs = [...sections.value].sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
-  let def = 'sequenceDiagram\n'
-  // 每个大段落是一个 participant（一列）
-  secs.forEach((s, i) => {
-    def += `    participant V${i} as ${escapeMermaid(s.title)}\n`
-  })
-  // 按大段落分组，每个大段落内按orderNum排序
-  const segGroups = secs.map((sec, si) => {
-    const segs = [...(sec.segments || [])]
-      .sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
-      .map(s => ({ ...s, _vi: si, _sectionId: sec.id, _sectionTitle: sec.title }))
-    return { sec, segs }
-  })
-  const maxLen = Math.max(...segGroups.map(g => g.segs.length), 0)
-  // 简单交替排列：第1轮所有大段落的第1个片段，第2轮所有大段落的第2个片段...
-  // 不插入任何空Note，间距由Mermaid默认控制，地点框由overlay自动计算
-  const allSegs = []
-  for (let row = 0; row < maxLen; row++) {
-    segGroups.forEach(g => {
-      if (g.segs[row]) {
-        const globalIdx = allSegs.length
-        def += `    Note over V${g.segs[row]._vi},V${g.segs[row]._vi}: ${globalIdx}@${escapeMermaid(g.segs[row].title || '片段')}\n`
-        allSegs.push(g.segs[row])
-      }
-    })
+// ================= 自绘时序图 =================
+// 之前用 Mermaid 的 Note 当片段盒子：Note 在 sequenceDiagram 里每条都独占一行，
+// 所以「同一行」的盒子其实被依次往下排，于是出现大片空白、错位、末尾总结跑到同一行。
+// 这里改成自己按网格画 SVG：列 = 大段落，行 = 该大段落内的片段序号。
+const LAYOUT = {
+  colW: 190, colGap: 64, headerH: 58, segH: 52, segGap: 18,
+  padX: 48, padTop: 12, gapAfterHeader: 18, endGap: 16
+}
+
+function colX(i) {
+  return LAYOUT.padX + i * (LAYOUT.colW + LAYOUT.colGap)
+}
+
+function rowY(r) {
+  return LAYOUT.padTop + LAYOUT.headerH + LAYOUT.gapAfterHeader + r * (LAYOUT.segH + LAYOUT.segGap)
+}
+
+function esc(text) {
+  return String(text == null ? '' : text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function clip(text, maxChars) {
+  const t = String(text || '')
+  return t.length > maxChars ? t.slice(0, maxChars - 1) + '…' : t
+}
+
+/** 宋体小字按宽度折行，用于大段落结尾总结 */
+function wrapLines(text, width, fontSize) {
+  const cpl = Math.max(6, Math.floor((width - 14) / fontSize))
+  const lines = []
+  const src = String(text || '')
+  for (let i = 0; i < src.length && lines.length < 6; i += cpl) {
+    lines.push(src.slice(i, i + cpl))
   }
-  return { def, flat: allSegs, volumes: secs }
+  if (src.length > cpl * 6) lines[5] = lines[5].slice(0, cpl - 1) + '…'
+  return lines
 }
 
-function escapeMermaid(t) {
-  return String(t || '')
-    .replace(/[;\n\r]/g, ' ')
-    .replace(/[()]/g, '')
-    .replace(/【/g, '[')
-    .replace(/】/g, ']')
-    .replace(/\[/g, '［')
-    .replace(/\]/g, '］')
-    .replace(/:/g, '：')
-}
-
-let renderQueue = 0
-let isRendering = false
-async function renderMermaid() {
-  if (isRendering) {
-    renderQueue++
+function renderTimeline() {
+  const host = mermaidSvgContainer.value
+  if (!host) return
+  const cols = sortedSections.value
+  if (!cols.length) {
+    host.innerHTML = ''
     return
   }
-  isRendering = true
-  const { def, flat } = buildMermaidDef()
-  if (!def || !mermaidSvgContainer.value) {
-    if (mermaidSvgContainer.value) mermaidSvgContainer.value.innerHTML = ''
-    overlay.value = null
-    locationBoxes.value = []
-    renderedRelations.value = []
-    isRendering = false
-    if (renderQueue > 0) { renderQueue = 0; renderMermaid() }
-    return
-  }
-  try {
-    const id = 'mmd-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
-    const { svg } = await mermaid.render(id, def)
-    mermaidSvgContainer.value.innerHTML = svg
-    await nextTick()
-    await new Promise(r => setTimeout(r, 300))
-    const svgEl = mermaidSvgContainer.value.querySelector('svg')
-    if (svgEl) {
-      const w = svgEl.getAttribute('width') || '800'
-      const h = svgEl.getAttribute('height') || '600'
-      svgEl.style.cssText = `max-width: none !important; width: ${w}px !important; height: ${h}px !important; display: block !important; pointer-events: auto !important; visibility: visible !important; opacity: 1 !important;`
-    }
-    await computeOverlay(flat)
-  } catch (e) {
-    console.error('mermaid render error', e)
-    ElMessage.error('时序图渲染失败：' + (e?.message || '未知错误'))
-  } finally {
-    isRendering = false
-    if (renderQueue > 0) {
-      renderQueue = 0
-      renderMermaid()
-    }
-  }
-}
 
-async function computeOverlay(flat) {
-  const container = mermaidSvgContainer.value
-  const svg = container.querySelector('svg')
-  if (!svg) return
-  const posMap = {}
-  // 先清除旧的overlay元素，确保计算位置时SVG是干净的
-  svg.querySelectorAll('.overlay-elem').forEach(el => el.remove())
+  const parts = []
+  const boxes = {}   // segmentId -> {x,y,w,h,col,row}
+  let maxBottom = 0
 
-  // 添加渐变定义
-  let defs = svg.querySelector('defs')
-  if (!defs) {
-    defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-    svg.insertBefore(defs, svg.firstChild)
-  }
-  if (!defs.querySelector('#segmentGradient')) {
-    const grad = document.createElementNS('http://www.w3.org/2000/svg', 'linearGradient')
-    grad.setAttribute('id', 'segmentGradient')
-    grad.setAttribute('x1', '0%')
-    grad.setAttribute('y1', '0%')
-    grad.setAttribute('x2', '100%')
-    grad.setAttribute('y2', '100%')
-    const stop1 = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
-    stop1.setAttribute('offset', '0%')
-    stop1.setAttribute('stop-color', '#e3f2fd')
-    const stop2 = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
-    stop2.setAttribute('offset', '100%')
-    stop2.setAttribute('stop-color', '#bbdefb')
-    grad.appendChild(stop1)
-    grad.appendChild(stop2)
-    defs.appendChild(grad)
-  }
-
-  // 计算SVG内部坐标的辅助函数
-  function getSvgInternalPos(el) {
-    try {
-      const svg = el.ownerSVGElement
-      if (!svg) return { x: 0, y: 0 }
-      // 使用getCTM计算元素原点(0,0)在SVG坐标系中的位置
-      const pt = svg.createSVGPoint()
-      pt.x = 0
-      pt.y = 0
-      const ctm = el.getCTM()
-      if (!ctm) return { x: 0, y: 0 }
-      const transformed = pt.matrixTransform(ctm)
-      return { x: transformed.x, y: transformed.y }
-    } catch (e) {
-      return { x: 0, y: 0 }
-    }
-  }
-
-  // 1. 识别片段 - 通过包含@的text元素识别（编号前缀）
-  const idxToG = new Map()
-  // 优先从data属性读取（后续调用）
-  const dataGs = svg.querySelectorAll('g[data-segment-idx]')
-  if (dataGs.length > 0) {
-    dataGs.forEach(g => {
-      const idx = parseInt(g.dataset.segmentIdx)
-      if (!idxToG.has(idx)) idxToG.set(idx, g)
-    })
-  } else {
-    // 第一次调用：遍历所有text元素，查找包含@的编号前缀
-    const allTexts = svg.querySelectorAll('text')
-    allTexts.forEach((textEl, i) => {
-      const raw = (textEl.textContent || '').trim()
-      // 查找开头的编号前缀：数字@
-      const match = raw.match(/^(\d+)@/)
-      if (match) {
-        const idx = parseInt(match[1])
-        // 找到包含rect的父g元素
-        let g = textEl.parentElement
-        while (g && g !== svg && !g.querySelector('rect')) {
-          g = g.parentElement
-        }
-        if (g && g !== svg && !idxToG.has(idx)) {
-          g.dataset.segmentIdx = idx
-          idxToG.set(idx, g)
-        }
+  // 1. 每列的片段盒子位置
+  cols.forEach((sec, ci) => {
+    const segs = sortedSegments(sec)
+    segs.forEach((seg, ri) => {
+      boxes[seg.id] = {
+        x: colX(ci), y: rowY(ri), w: LAYOUT.colW, h: LAYOUT.segH, col: ci, row: ri, seg
       }
     })
-  }
-  const outerGs = Array.from(idxToG.values()).sort((a, b) => parseInt(a.dataset.segmentIdx) - parseInt(b.dataset.segmentIdx))
-  outerGs.forEach(g => {
-    const idx = g.dataset.segmentIdx != null ? parseInt(g.dataset.segmentIdx) : -1
-    const segment = flat[idx]
-    if (!segment) return
-    // 样式修改移到位置计算之后
-    // const textEl = g.querySelector('text')
-    // const rect = g.querySelector('rect')
-    // if (rect) {
-    //   rect.setAttribute('rx', '8')
-    //   rect.setAttribute('ry', '8')
-    //   rect.style.fill = 'url(#segmentGradient)'
-    //   rect.style.fillOpacity = '0.95'
-    //   rect.style.stroke = '#4fc3f7'
-    //   rect.style.strokeWidth = '2'
-    //   rect.style.filter = 'drop-shadow(0 2px 6px rgba(79, 195, 247, 0.4))'
-    // }
-    // if (textEl) {
-    //   textEl.style.fill = '#0d47a1'
-    //   textEl.style.fontWeight = '600'
-    //   textEl.style.fontSize = '13px'
-    // }
-    // g.style.cursor = 'pointer'
-    // g.style.pointerEvents = 'auto'
-    // g.onclick = (ev) => {
-    //   ev.stopPropagation()
-    //   if (hasPanned) return
-    //   selectedSegmentId.value = segment.id
-    // }
   })
 
-  // 建立id到g元素的映射，供地点框和关系线直接使用
-  const idToG = {}
-  outerGs.forEach(g => {
-    const idx = g.dataset.segmentIdx != null ? parseInt(g.dataset.segmentIdx) : -1
-    const segment = flat[idx]
-    if (segment) idToG[segment.id] = g
+  // 2. 竖线（列生命线）
+  cols.forEach((sec, ci) => {
+    const segs = sortedSegments(sec)
+    const lastY = segs.length ? rowY(segs.length - 1) + LAYOUT.segH : rowY(0)
+    const x = colX(ci) + LAYOUT.colW / 2
+    parts.push(`<line x1="${x}" y1="${LAYOUT.padTop + LAYOUT.headerH}" x2="${x}" y2="${lastY + 12}"
+      stroke="#ddd6fe" stroke-width="1.5" />`)
+    maxBottom = Math.max(maxBottom, lastY)
   })
 
-  // 辅助函数：直接从g元素计算位置
-  function getPosFromG(segId) {
-    const g = idToG[segId]
-    if (!g) {
-      return null
-    }
-    try {
-      const rect = g.querySelector('rect')
-      if (!rect) return null
-      const svg = g.ownerSVGElement
-      // 使用getBoundingClientRect计算相对于SVG的位置
-      const rectEl = rect.getBoundingClientRect()
-      const svgEl = svg.getBoundingClientRect()
-      // 解析viewBox，计算SVG实际缩放比例（包含CSS transform缩放）
-      const viewBox = svg.getAttribute('viewBox')
-      let vbX = 0, vbY = 0, vbW = 0, vbH = 0
-      if (viewBox) {
-        const parts = viewBox.split(/\s+/).map(Number)
-        if (parts.length === 4) {
-          vbX = parts[0]; vbY = parts[1]; vbW = parts[2]; vbH = parts[3]
-        }
-      }
-      // svgEl.width已经是CSS transform缩放后的宽度，所以scaleX包含了所有缩放
-      const scaleX = vbW > 0 ? svgEl.width / vbW : 1
-      const scaleY = vbH > 0 ? svgEl.height / vbH : 1
-      const x = (rectEl.left - svgEl.left) / scaleX + vbX
-      const y = (rectEl.top - svgEl.top) / scaleY + vbY
-      const rw = rectEl.width / scaleX
-      const rh = rectEl.height / scaleY
-      return { x, y, width: rw, height: rh, centerX: x + rw/2, centerY: y + rh/2 }
-    } catch (e) {
-      return null
-    }
-  }
-
-  // 计算posMap - 使用getPosFromG（与地点框一致的方法）
-  outerGs.forEach(g => {
-    const idx = g.dataset.segmentIdx != null ? parseInt(g.dataset.segmentIdx) : -1
-    const segment = flat[idx]
-    if (!segment) return
-    const pos = getPosFromG(segment.id)
-    if (pos) {
-      posMap[segment.id] = { ...pos, sectionIdx: segment._vi }
-    }
-  })
-
-  // 位置计算完成后，再统一修改样式和去掉编号前缀（不影响已计算的坐标）
-  outerGs.forEach(g => {
-    const idx = g.dataset.segmentIdx != null ? parseInt(g.dataset.segmentIdx) : -1
-    const segment = flat[idx]
-    if (!segment) return
-    const textEl = g.querySelector('text')
-    const rect = g.querySelector('rect')
-    // 去掉编号前缀，只显示标题，并将全角括号改回半角
-    if (textEl && textEl.textContent) {
-      const raw = textEl.textContent.trim()
-      const match = raw.match(/^\d+@(.*)$/)
-      if (match) textEl.textContent = match[1].replace(/［/g, '[').replace(/］/g, ']')
-    }
-    if (rect) {
-      rect.setAttribute('rx', '8')
-      rect.setAttribute('ry', '8')
-      rect.style.fill = 'url(#segmentGradient)'
-      rect.style.fillOpacity = '1'
-      rect.style.stroke = '#4fc3f7'
-      rect.style.strokeWidth = '2'
-      rect.style.filter = 'drop-shadow(0 2px 6px rgba(79, 195, 247, 0.4))'
-    }
-    if (textEl) {
-      textEl.style.fill = '#0d47a1'
-      textEl.style.fontWeight = '600'
-      textEl.style.fontSize = '13px'
-    }
-    g.style.cursor = 'pointer'
-    g.style.pointerEvents = 'auto'
-    g.onclick = (ev) => {
-      ev.stopPropagation()
-      if (hasPanned) return
-      selectedSegmentId.value = segment.id
-    }
-  })
-
-  // 1.5 大段落命名框：右上角齿轮 + 整框可点，用来修改名称
-  try {
-    const actors = Array.from(svg.querySelectorAll('rect.actor'))
-    if (actors.length) {
-      const ys = actors.map(r => parseFloat(r.getAttribute('y')))
-      const minY = Math.min(...ys)
-      const tops = actors
-        .filter(r => Math.abs(parseFloat(r.getAttribute('y')) - minY) < 1)
-        .sort((a, b) => parseFloat(a.getAttribute('x')) - parseFloat(b.getAttribute('x')))
-      const ordered = sortedSections.value
-      tops.forEach((rect, i) => {
-        const sec = ordered[i]
-        if (!sec) return
-        // 游客只读：不显示齿轮，命名框也不绑定点击
-        if (isGuest.value) return
-        const rx = parseFloat(rect.getAttribute('x'))
-        const rw = parseFloat(rect.getAttribute('width'))
-        const ry = parseFloat(rect.getAttribute('y'))
-        const rh = parseFloat(rect.getAttribute('height'))
-
-        // 整个命名框可点：改名称
-        rect.style.cursor = 'pointer'
-        rect.onclick = (ev) => {
-          ev.stopPropagation()
-          if (hasPanned) return
-          editSection(sec)
-        }
-
-        // 右上角淡蓝描边齿轮
-        const cx = rx + rw - 11
-        const cy = ry + 11
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-        g.setAttribute('class', 'overlay-elem section-gear')
-        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-        circle.setAttribute('cx', cx)
-        circle.setAttribute('cy', cy)
-        circle.setAttribute('r', '9')
-        circle.setAttribute('fill', '#eff6ff')
-        circle.setAttribute('stroke', '#38bdf8')
-        circle.setAttribute('stroke-width', '1.2')
-        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-        icon.setAttribute('x', cx)
-        icon.setAttribute('y', cy + 4)
-        icon.setAttribute('text-anchor', 'middle')
-        icon.setAttribute('font-size', '11')
-        icon.setAttribute('fill', '#0284c7')
-        icon.textContent = '⚙'
-        g.appendChild(circle)
-        g.appendChild(icon)
-        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-        hit.setAttribute('cx', cx)
-        hit.setAttribute('cy', cy)
-        hit.setAttribute('r', '11')
-        hit.setAttribute('fill', 'transparent')
-        g.appendChild(hit)
-        g.onclick = (ev) => {
-          ev.stopPropagation()
-          if (hasPanned) return
-          editSection(sec)
-        }
-        svg.appendChild(g)
-      })
-
-      // 大段落之间：虚线 + 中间箭头，从左往右指向下一个
-      let defs = svg.querySelector('defs')
-      if (!defs) {
-        defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-        svg.insertBefore(defs, svg.firstChild)
-      }
-      if (!defs.querySelector('#sectionArrow')) {
-        const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker')
-        marker.setAttribute('id', 'sectionArrow')
-        marker.setAttribute('viewBox', '0 0 10 10')
-        marker.setAttribute('refX', '9')
-        marker.setAttribute('refY', '5')
-        marker.setAttribute('markerWidth', '6')
-        marker.setAttribute('markerHeight', '6')
-        marker.setAttribute('orient', 'auto')
-        const tri = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-        tri.setAttribute('d', 'M 0 0 L 10 5 L 0 10 z')
-        tri.setAttribute('fill', '#94a3b8')
-        marker.appendChild(tri)
-        defs.appendChild(marker)
-      }
-      for (let i = 0; i + 1 < tops.length; i++) {
-        const a = tops[i]
-        const b = tops[i + 1]
-        const ay = parseFloat(a.getAttribute('y')) + parseFloat(a.getAttribute('height')) / 2
-        const x1 = parseFloat(a.getAttribute('x')) + parseFloat(a.getAttribute('width')) + 5
-        const x2 = parseFloat(b.getAttribute('x')) - 5
-        if (x2 <= x1) continue
-        const mid = x1 + (x2 - x1) * 0.55
-        const seg1 = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-        seg1.setAttribute('x1', x1); seg1.setAttribute('y1', ay)
-        seg1.setAttribute('x2', mid); seg1.setAttribute('y2', ay)
-        seg1.setAttribute('stroke', '#94a3b8')
-        seg1.setAttribute('stroke-width', '1.4')
-        seg1.setAttribute('stroke-dasharray', '5 4')
-        seg1.setAttribute('marker-end', 'url(#sectionArrow)')
-        seg1.setAttribute('class', 'overlay-elem')
-        svg.appendChild(seg1)
-        const seg2 = document.createElementNS('http://www.w3.org/2000/svg', 'line')
-        seg2.setAttribute('x1', mid); seg2.setAttribute('y1', ay)
-        seg2.setAttribute('x2', x2); seg2.setAttribute('y2', ay)
-        seg2.setAttribute('stroke', '#94a3b8')
-        seg2.setAttribute('stroke-width', '1.4')
-        seg2.setAttribute('stroke-dasharray', '5 4')
-        seg2.setAttribute('class', 'overlay-elem')
-        svg.appendChild(seg2)
-      }
-
-      // 大段落下方：半透明灰底 + 宋体小字显示结尾总结
-      const by = actors.map(r => parseFloat(r.getAttribute('y')))
-      const maxY = Math.max(...by)
-      const bottoms = actors
-        .filter(r => Math.abs(parseFloat(r.getAttribute('y')) - maxY) < 1)
-        .sort((a, b) => parseFloat(a.getAttribute('x')) - parseFloat(b.getAttribute('x')))
-      let extraHeight = 0
-      bottoms.forEach((rect, i) => {
-        const sec = ordered[i]
-        if (!sec) return
-        const text = (sec.ending || '').trim()
-        if (!text) return
-        const bx = parseFloat(rect.getAttribute('x'))
-        const bw = parseFloat(rect.getAttribute('width'))
-        const bh = parseFloat(rect.getAttribute('height'))
-        const fontSize = 11
-        const lineHeight = 15
-        const cpl = Math.max(6, Math.floor((bw - 14) / fontSize))
-        const lines = []
-        for (let k = 0; k < text.length && lines.length < 5; k += cpl) {
-          lines.push(text.slice(k, k + cpl))
-        }
-        if (text.length > cpl * 5) lines[4] = lines[4].slice(0, cpl - 1) + '…'
-        const boxH = lines.length * lineHeight + 10
-        const boxY = parseFloat(rect.getAttribute('y')) + bh + 10
-
-        const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-        box.setAttribute('x', bx)
-        box.setAttribute('y', boxY)
-        box.setAttribute('width', bw)
-        box.setAttribute('height', boxH)
-        box.setAttribute('rx', '6')
-        box.setAttribute('fill', 'rgba(148,163,184,0.16)')
-        box.setAttribute('stroke', 'rgba(148,163,184,0.4)')
-        box.setAttribute('stroke-width', '1')
-        box.setAttribute('class', 'overlay-elem')
-        svg.appendChild(box)
-
-        lines.forEach((line, li) => {
-          const t = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-          t.setAttribute('x', bx + 7)
-          t.setAttribute('y', boxY + 13 + li * lineHeight)
-          t.setAttribute('font-family', 'SimSun, 宋体, "Songti SC", serif')
-          t.setAttribute('font-size', String(fontSize))
-          t.setAttribute('fill', '#475569')
-          t.textContent = line
-          t.setAttribute('class', 'overlay-elem')
-          svg.appendChild(t)
-        })
-        extraHeight = Math.max(extraHeight, boxH + 16)
-      })
-
-      if (extraHeight > 0) {
-        const vb = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number)
-        if (vb.length === 4) {
-          svg.setAttribute('viewBox', `${vb[0]} ${vb[1]} ${vb[2]} ${vb[3] + extraHeight}`)
-        }
-        const curH = parseFloat(svg.getAttribute('height')) || 0
-        if (curH) {
-          svg.setAttribute('height', String(curH + extraHeight))
-          svg.style.height = (curH + extraHeight) + 'px'
-        }
-      }
-    }
-  } catch (e) {
-    console.warn('section gear render failed', e)
-  }
-
-  // 2. 绘制地点框（按大段落分组，连续相同地点）
-  const secs = [...sections.value].sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
-  secs.forEach((sec, si) => {
-    const segs = [...(sec.segments || [])].sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
+  // 3. 地点框：同一列内连续相同地点合并
+  cols.forEach((sec, ci) => {
+    const segs = sortedSegments(sec)
     let run = []
     let runLoc = null
-    let lastBoxMaxY = -Infinity  // 每个大段落独立计算，不跨大段落共享
     const flush = () => {
-      if (run.length && runLoc != null && runLoc !== '__null__') {
-        // 用时间线里自带的地点名称/颜色，游客拿不到 /world-view 也能正常画框
-        const first = run[0]
-        const color = first?.locationColor || '#94a3b8'
-        // 直接从g元素计算位置，不依赖posMap
-        const boxes = run.map(s => getPosFromG(s.id)).filter(Boolean)
-        if (boxes.length) {
-          const minX = Math.min(...boxes.map(b => b.x)) - 12
-          let minY = Math.min(...boxes.map(b => b.y)) - 5
-          const maxX = Math.max(...boxes.map(b => b.x + b.width)) + 12
-          const maxY = Math.max(...boxes.map(b => b.y + b.height)) + 5
-          // 确保与上一个地点框有最小间距，避免重叠
-          const minGap = 8
-          if (minY < lastBoxMaxY + minGap) {
-            minY = lastBoxMaxY + minGap
-          }
-          lastBoxMaxY = maxY
-          // 地点框背景
-          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-          rect.setAttribute('x', minX)
-          rect.setAttribute('y', minY)
-          rect.setAttribute('width', maxX - minX)
-          rect.setAttribute('height', maxY - minY)
-          rect.setAttribute('rx', '8')
-          rect.setAttribute('fill', color)
-          rect.setAttribute('fill-opacity', '0.12')
-          rect.setAttribute('stroke', color)
-          rect.setAttribute('stroke-width', '2')
-          rect.classList.add('overlay-elem')
-          svg.insertBefore(rect, svg.firstChild)
-          // 地点名称
-          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
-          text.setAttribute('x', minX + 8)
-          text.setAttribute('y', minY + 16)
-          text.setAttribute('fill', color)
-          text.setAttribute('fill-opacity', '0.6')
-          text.setAttribute('font-size', '12')
-          text.setAttribute('font-style', 'italic')
-          text.setAttribute('font-weight', '600')
-          text.textContent = first?.locationName || '未知地点'
-          text.classList.add('overlay-elem')
-          svg.appendChild(text)
-        }
-      }
+      if (!run.length || runLoc == null) { run = []; return }
+      const first = run[0]
+      const last = run[run.length - 1]
+      const color = first.locationColor || '#94a3b8'
+      const x = colX(ci) - 10
+      const y = rowY(first.__row) - 8
+      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 16
+      parts.push(`<rect x="${x}" y="${y}" width="${LAYOUT.colW + 20}" height="${h}" rx="10"
+        fill="${esc(color)}" fill-opacity="0.12" stroke="${esc(color)}" stroke-width="1.5" />`)
+      parts.push(`<text x="${x + 8}" y="${y + 15}" font-size="11" font-style="italic" font-weight="600"
+        fill="${esc(color)}" fill-opacity="0.75">${esc(first.locationName || '未知地点')}</text>`)
       run = []
     }
-    segs.forEach(seg => {
-      const locKey = seg.locationId == null ? '__null__' : String(seg.locationId)
-      if (locKey !== runLoc) {
-        flush()
-        runLoc = locKey
-      }
+    segs.forEach((seg, ri) => {
+      seg.__row = ri
+      const key = seg.locationId == null ? null : String(seg.locationId)
+      if (key !== runLoc) { flush(); runLoc = key }
       run.push(seg)
     })
     flush()
   })
 
-  // 4. 绘制关系线
+  // 4. 片段之间的联系线
   const rels = renderedRelations.value || []
-  const colors = ['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#1abc9c','#e67e22','#34495e']
-  const sectionRelCount = {}
+  const relColors = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#34495e']
   rels.forEach((rel, idx) => {
-    const from = posMap[rel.fromSegmentId]
-    const to = posMap[rel.toSegmentId]
-    if (!from || !to) return
-    const color = colors[idx % colors.length]
-    const fromSection = from.sectionIdx
-    const toSection = to.sectionIdx
-    const isCrossColumn = fromSection !== toSection
-    let fromSide, toSide
-    if (isCrossColumn) {
-      fromSide = fromSection < toSection ? 'right' : 'left'
-      toSide = fromSection < toSection ? 'left' : 'right'
+    const a = boxes[rel.fromSegmentId]
+    const b = boxes[rel.toSegmentId]
+    if (!a || !b) return
+    const color = relColors[idx % relColors.length]
+    const sameCol = a.col === b.col
+    let x1, y1, x2, y2, d
+    if (sameCol) {
+      const right = a.row < b.row ? a.x + a.w : a.x
+      const xr = a.x + a.w + 14
+      const yA = a.y + a.h / 2
+      const yB = b.y + b.h / 2
+      d = `M ${xr} ${yA} L ${xr + 12} ${yA} L ${xr + 12} ${yB} L ${xr + 4} ${yB}`
+      x1 = xr; y1 = yA; x2 = xr + 4; y2 = yB
     } else {
-      const secKey = String(fromSection)
-      sectionRelCount[secKey] = (sectionRelCount[secKey] || 0)
-      const relIdx = sectionRelCount[secKey]++
-      const side = relIdx % 2 === 0 ? 'left' : 'right'
-      fromSide = side
-      toSide = side
+      const leftToRight = a.col < b.col
+      x1 = leftToRight ? a.x + a.w : a.x
+      x2 = leftToRight ? b.x : b.x + b.w
+      y1 = a.y + a.h / 2
+      y2 = b.y + b.h / 2
+      const midX = (x1 + x2) / 2
+      d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
-    const dotOffset = 6 // 圆点距离片段边缘的距离
-    const dotRadius = 4
-    const fromX = fromSide === 'right' ? from.x + from.width + dotOffset : from.x - dotOffset
-    const fromY = from.centerY
-    const toX = toSide === 'right' ? to.x + to.width + dotOffset : to.x - dotOffset
-    const toY = to.centerY
-    let offset = 0
-    if (!isCrossColumn) {
-      const secKey = String(fromSection)
-      const relIdx = (sectionRelCount[secKey] || 1) - 1
-      const offsetAmount = 30 + Math.floor(relIdx / 2) * 4
-      offset = fromSide === 'left' ? -offsetAmount : offsetAmount
+    parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2" marker-end="url(#tlArrow)"
+      data-rel-id="${rel.id}" class="tl-rel" style="cursor:pointer" />`)
+  })
+
+  // 5. 片段盒子
+  cols.forEach((sec, ci) => {
+    sortedSegments(sec).forEach((seg, ri) => {
+      const b = boxes[seg.id]
+      const selected = String(selectedSegmentId.value) === String(seg.id)
+      parts.push(`<g data-seg-id="${seg.id}" style="cursor:pointer">
+        <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"
+          fill="url(#segGrad)" stroke="${selected ? '#f59e0b' : '#4fc3f7'}" stroke-width="${selected ? 2.5 : 1.8}"
+          filter="url(#segShadow)" />
+        <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 4}" text-anchor="middle" font-size="12.5"
+          font-weight="600" fill="#0d47a1">${esc(clip(seg.title, 14))}</text>
+      </g>`)
+    })
+  })
+
+  // 6. 列头（大段落名 + 齿轮）
+  cols.forEach((sec, ci) => {
+    const x = colX(ci)
+    parts.push(`<g data-sec-id="${sec.id}" style="cursor:pointer">
+      <rect x="${x}" y="${LAYOUT.padTop}" width="${LAYOUT.colW}" height="${LAYOUT.headerH}" rx="8"
+        fill="#ede9fe" stroke="#ddd6fe" stroke-width="1.5" />
+      <text x="${x + LAYOUT.colW / 2}" y="${LAYOUT.padTop + LAYOUT.headerH / 2 + 5}" text-anchor="middle"
+        font-size="13" font-weight="700" fill="#4c1d95">${esc(clip(sec.title, 12))}</text>
+    </g>`)
+    if (!isGuest.value) {
+      const cx = x + LAYOUT.colW - 12
+      const cy = LAYOUT.padTop + 12
+      parts.push(`<g class="section-gear" data-sec-id="${sec.id}" style="cursor:pointer">
+        <circle cx="${cx}" cy="${cy}" r="9" fill="#eff6ff" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#0284c7">⚙</text>
+      </g>`)
     }
-    const midX = isCrossColumn ? (fromX + toX) / 2 : fromX + offset
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-    const d = `M ${fromX} ${fromY} L ${midX} ${fromY} L ${midX} ${toY} L ${toX} ${toY}`
-    path.setAttribute('d', d)
-    path.setAttribute('stroke', color)
-    path.setAttribute('stroke-width', '2.5')
-    path.setAttribute('fill', 'none')
-    path.style.cursor = 'pointer'
-    path.classList.add('overlay-elem')
-    path.onclick = (ev) => { ev.stopPropagation(); openRelationDialog(rel) }
-    svg.appendChild(path)
-    // 起始点圆点
-    const fromDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-    fromDot.setAttribute('cx', fromX)
-    fromDot.setAttribute('cy', fromY)
-    fromDot.setAttribute('r', dotRadius)
-    fromDot.setAttribute('fill', color)
-    fromDot.setAttribute('stroke', '#fff')
-    fromDot.setAttribute('stroke-width', '1.5')
-    fromDot.style.cursor = 'pointer'
-    fromDot.classList.add('overlay-elem')
-    fromDot.onclick = (ev) => { ev.stopPropagation(); openRelationDialog(rel) }
-    svg.appendChild(fromDot)
-    // 结束点圆点
-    const toDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-    toDot.setAttribute('cx', toX)
-    toDot.setAttribute('cy', toY)
-    toDot.setAttribute('r', dotRadius)
-    toDot.setAttribute('fill', color)
-    toDot.setAttribute('stroke', '#fff')
-    toDot.setAttribute('stroke-width', '1.5')
-    toDot.style.cursor = 'pointer'
-    toDot.classList.add('overlay-elem')
-    toDot.onclick = (ev) => { ev.stopPropagation(); openRelationDialog(rel) }
-    svg.appendChild(toDot)
+  })
+
+  // 7. 每列末尾的结尾总结（跟着自己那一列，不跨列对齐）
+  cols.forEach((sec, ci) => {
+    const text = (sec.ending || '').trim()
+    if (!text) return
+    const segs = sortedSegments(sec)
+    const baseY = (segs.length ? rowY(segs.length - 1) + LAYOUT.segH : rowY(0)) + LAYOUT.endGap
+    const lines = wrapLines(text, LAYOUT.colW, 11)
+    const boxH = lines.length * 15 + 10
+    parts.push(`<rect x="${colX(ci)}" y="${baseY}" width="${LAYOUT.colW}" height="${boxH}" rx="6"
+      fill="rgba(148,163,184,0.16)" stroke="rgba(148,163,184,0.4)" stroke-width="1" />`)
+    lines.forEach((line, li) => {
+      parts.push(`<text x="${colX(ci) + 7}" y="${baseY + 13 + li * 15}" font-size="11"
+        font-family="SimSun, 宋体, 'Songti SC', serif" fill="#475569">${esc(line)}</text>`)
+    })
+    maxBottom = Math.max(maxBottom, baseY + boxH)
+  })
+
+  const n = cols.length
+  const width = LAYOUT.padX * 2 + n * LAYOUT.colW + Math.max(0, n - 1) * LAYOUT.colGap
+  const height = Math.max(maxBottom, rowY(0) + LAYOUT.segH) + 40
+
+  host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"
+    viewBox="0 0 ${width} ${height}" style="display:block;max-width:none">
+    <defs>
+      <linearGradient id="segGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e3f2fd" /><stop offset="100%" stop-color="#bbdefb" />
+      </linearGradient>
+      <filter id="segShadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#4fc3f7" flood-opacity="0.35" />
+      </filter>
+      <marker id="tlArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+      </marker>
+    </defs>
+    ${parts.join('\n')}
+  </svg>`
+
+  // 8. 交互绑定
+  host.querySelectorAll('[data-seg-id]').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation()
+      if (hasPanned) return
+      selectedSegmentId.value = Number(el.dataset.segId)
+    })
+  })
+  host.querySelectorAll('[data-sec-id]').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation()
+      if (hasPanned) return
+      const sec = cols.find(x => String(x.id) === el.dataset.secId)
+      if (sec) editSection(sec)
+    })
+  })
+  host.querySelectorAll('.tl-rel').forEach(el => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation()
+      if (hasPanned) return
+      const rel = (renderedRelations.value || []).find(r => String(r.id) === el.dataset.relId)
+      if (rel) openRelationDialog(rel)
+    })
   })
 }
 
@@ -1545,40 +1159,17 @@ function onPanelDeleted() {
 }
 
 async function onMoveOrder({ segmentId, direction }) {
-  // 找到当前片段所属的大段落
-  let targetSec = null
-  let targetSeg = null
-  for (const sec of sections.value) {
-    const seg = (sec.segments || []).find(s => s.id === segmentId)
-    if (seg) { targetSec = sec; targetSeg = seg; break }
+  // 只请求“移动”接口，服务端只改 order_num，正文/地点不会被覆盖
+  try {
+    await http.post(`/novel/segment/${segmentId}/move`, { direction })
+    await refreshTimelineData()
+    selectedSegmentId.value = null
+    await nextTick()
+    selectedSegmentId.value = segmentId
+    ElMessage.success(direction < 0 ? '已上移' : '已下移')
+  } catch (e) {
+    ElMessage.error('排序失败：' + (e?.message || e))
   }
-  if (!targetSec || !targetSeg) return
-  // 获取该大段落的所有片段，按orderNum排序
-  const segs = [...(targetSec.segments || [])].sort((a, b) => (a.orderNum || 0) - (b.orderNum || 0))
-  const idx = segs.findIndex(s => s.id === segmentId)
-  const targetIdx = idx + direction
-  if (targetIdx < 0 || targetIdx >= segs.length) return
-  // 交换orderNum
-  const temp = segs[idx].orderNum
-  segs[idx].orderNum = segs[targetIdx].orderNum
-  segs[targetIdx].orderNum = temp
-  // 只发送必要字段保存
-  await http.put(`/novel/segment/${segs[idx].id}`, {
-    id: segs[idx].id, sectionId: segs[idx].sectionId, title: segs[idx].title,
-    description: segs[idx].description, backgroundStory: segs[idx].backgroundStory,
-    locationId: segs[idx].locationId, orderNum: segs[idx].orderNum
-  })
-  await http.put(`/novel/segment/${segs[targetIdx].id}`, {
-    id: segs[targetIdx].id, sectionId: segs[targetIdx].sectionId, title: segs[targetIdx].title,
-    description: segs[targetIdx].description, backgroundStory: segs[targetIdx].backgroundStory,
-    locationId: segs[targetIdx].locationId, orderNum: segs[targetIdx].orderNum
-  })
-  ElMessage.success('排序已调整')
-  await refreshTimelineData()
-  // 强制刷新右侧面板：先设为null再设回，触发watch重新加载
-  selectedSegmentId.value = null
-  await nextTick()
-  selectedSegmentId.value = segmentId
 }
 
 async function addSegment() {

@@ -9,6 +9,8 @@ import com.novel.assistant.repository.NovelSegmentRepository;
 import com.novel.assistant.repository.SegmentRelationRepository;
 import com.novel.assistant.repository.WorldViewRepository;
 import com.novel.assistant.service.WorkService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +28,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/novel/segment")
 public class NovelSegmentController {
+
+    private static final Logger log = LoggerFactory.getLogger(NovelSegmentController.class);
 
     private final NovelSegmentRepository novelSegmentRepository;
     private final WorldViewRepository worldViewRepository;
@@ -70,8 +74,10 @@ public class NovelSegmentController {
         if (body.getSectionId() == null) {
             throw new IllegalArgumentException("sectionId is required");
         }
+        body.setUpdatedAt(System.currentTimeMillis());
         NovelSegment saved = novelSegmentRepository.save(body);
         workService.touchBySection(saved.getSectionId());
+        log.info("[segment] 新建 id={} section={} title={}", saved.getId(), saved.getSectionId(), saved.getTitle());
         return Result.ok(saved);
     }
 
@@ -86,9 +92,59 @@ public class NovelSegmentController {
         // Always update locationId (null means clear — frontend always sends this field)
         existing.setLocationId(body.getLocationId());
         if (body.getOrderNum() != null) existing.setOrderNum(body.getOrderNum());
+        existing.setUpdatedAt(System.currentTimeMillis());
         NovelSegment saved = novelSegmentRepository.save(existing);
         workService.touchBySection(saved.getSectionId());
+        log.info("[segment] 保存 id={} title={} 正文{}字 背景{}字 地点={}",
+                saved.getId(), saved.getTitle(),
+                saved.getDescription() == null ? 0 : saved.getDescription().length(),
+                saved.getBackgroundStory() == null ? 0 : saved.getBackgroundStory().length(),
+                saved.getLocationId());
         return Result.ok(saved);
+    }
+
+    /**
+     * 专门用于上移/下移：只改 order_num，绝不碰正文、地点等字段。
+     * 之前的做法是由前端把整条片段 PUT 回来，而时间线数据里没有 description，
+     * 一旦字段缺省就会把内容/地点清空——这条接口就是为了根治它。
+     */
+    @PostMapping("/{id}/move")
+    @Transactional
+    public Result<Void> move(@PathVariable Long id, @RequestBody java.util.Map<String, Object> body) {
+        NovelSegment seg = novelSegmentRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("segment not found: " + id));
+        int direction = 0;
+        Object d = body == null ? null : body.get("direction");
+        if (d instanceof Number) direction = ((Number) d).intValue();
+        if (direction != -1 && direction != 1) {
+            throw new IllegalArgumentException("direction must be 1 or -1");
+        }
+
+        java.util.List<NovelSegment> siblings =
+                novelSegmentRepository.findBySectionIdOrderByOrderNumAscIdAsc(seg.getSectionId());
+        int idx = -1;
+        for (int i = 0; i < siblings.size(); i++) {
+            if (siblings.get(i).getId().equals(seg.getId())) { idx = i; break; }
+        }
+        if (idx < 0) return Result.ok(null);
+        int target = idx + direction;
+        if (target < 0 || target >= siblings.size()) return Result.ok(null);
+
+        // 交换相邻两条的 order_num，并把整段重新编号成 1..n，避免出现重复序号
+        NovelSegment other = siblings.get(target);
+        siblings.set(idx, other);
+        siblings.set(target, seg);
+        for (int i = 0; i < siblings.size(); i++) {
+            NovelSegment item = siblings.get(i);
+            if (!java.util.Objects.equals(item.getOrderNum(), i + 1)) {
+                item.setOrderNum(i + 1);
+                novelSegmentRepository.save(item);
+            }
+        }
+        workService.touchBySection(seg.getSectionId());
+        log.info("[segment] 移动 id={} title={} direction={} 新序号={}",
+                seg.getId(), seg.getTitle(), direction, seg.getOrderNum());
+        return Result.ok(null);
     }
 
     @DeleteMapping("/{id}")
@@ -103,6 +159,7 @@ public class NovelSegmentController {
         // Manually clean join-table orphans and segment-relation references
         segmentRelationRepository.deleteByFromSegmentIdOrToSegmentId(id, id);
         novelSegmentRepository.deleteById(id);
+        log.info("[segment] 删除 id={}", id);
         return Result.ok(null);
     }
 

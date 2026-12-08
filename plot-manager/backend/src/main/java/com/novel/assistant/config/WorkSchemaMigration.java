@@ -5,6 +5,9 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * 把老库升级到“作品”层：schema.sql 只能建新表，加不了已存在表的列，
  * 所以 work_id 和默认作品在这里用一段幂等 SQL 补齐。
@@ -32,6 +35,11 @@ public class WorkSchemaMigration implements ApplicationRunner {
                     "UPDATE segment_suggestion SET status = CASE WHEN resolved = 1 THEN 1 ELSE 0 END");
         }
 
+        if (!columnExists("novel_segment", "updated_at")) {
+            jdbcTemplate.execute("ALTER TABLE novel_segment ADD COLUMN updated_at INTEGER");
+            jdbcTemplate.update("UPDATE novel_segment SET updated_at = ?", System.currentTimeMillis());
+        }
+
         if (!columnExists("novel_part", "volume_enabled")) {
             jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN volume_enabled INTEGER DEFAULT 1");
             jdbcTemplate.update("UPDATE novel_part SET volume_enabled = 1 WHERE volume_enabled IS NULL");
@@ -43,6 +51,18 @@ public class WorkSchemaMigration implements ApplicationRunner {
             jdbcTemplate.update(
                     "INSERT INTO work (title, synopsis, created_at, updated_at) VALUES (?, ?, ?, ?)",
                     "我的作品", "在这里写下这部作品的大致简介。", now, now);
+        }
+
+        // 历史上多次「交换排序」会把同一大段落下的片段写成相同 order_num，
+        // 导致再点上下移时等于没动。这里按 (order_num, id) 重排成 1..n，幂等。
+        List<Map<String, Object>> segs = jdbcTemplate.queryForList(
+                "SELECT id, section_id FROM novel_segment ORDER BY section_id, order_num, id");
+        Map<Long, Integer> seq = new java.util.HashMap<>();
+        for (Map<String, Object> row : segs) {
+            Long secId = ((Number) row.get("section_id")).longValue();
+            int next = seq.merge(secId, 1, Integer::sum);
+            jdbcTemplate.update("UPDATE novel_segment SET order_num = ? WHERE id = ?",
+                    next, ((Number) row.get("id")).longValue());
         }
 
         Integer orphanParts = jdbcTemplate.queryForObject(
