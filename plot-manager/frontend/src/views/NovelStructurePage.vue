@@ -264,6 +264,12 @@
             <el-option v-for="s in allSegments" :key="s.id" :label="s._fullTitle" :value="s.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="连线样式">
+          <el-radio-group v-model="relForm.arrow">
+            <el-radio :value="1">带箭头</el-radio>
+            <el-radio :value="0">不带箭头（可重合）</el-radio>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item label="联系说明">
           <el-input v-model="relForm.description" type="textarea" :rows="4" />
         </el-form-item>
@@ -544,7 +550,7 @@ const segDialogVisible = ref(false)
 const segForm = reactive({ id: null, sectionId: null, title: '', description: '', backgroundStory: '', locationId: null, orderNum: 1 })
 
 const relDialogVisible = ref(false)
-const relForm = reactive({ id: null, fromSegmentId: null, toSegmentId: null, description: '' })
+const relForm = reactive({ id: null, fromSegmentId: null, toSegmentId: null, description: '', arrow: 1 })
 
 const volDialogVisible = ref(false)
 const volForm = reactive({ id: null, title: '', ending: '' })
@@ -827,7 +833,9 @@ function renderTimeline() {
   // 否则上一条线的终点会和下一条线的起点落在同一点上。
   const anchors = {}
   const perSeg = {}
-  rels.forEach(r => {
+  // 无箭头的连线不参与接线点排队，避免把带箭头的线挤开
+  const anchored = rels.filter(r => Number(r.arrow == null ? 1 : r.arrow) !== 0)
+  anchored.forEach(r => {
     // 注意分号：以 ( 开头的下一行会被 ASI 拼成一次调用
     if (!perSeg[r.fromSegmentId]) perSeg[r.fromSegmentId] = [];
     perSeg[r.fromSegmentId].push({ relId: r.id, role: 'out' });
@@ -858,19 +866,21 @@ function renderTimeline() {
     const a = boxes[rel.fromSegmentId]
     const b = boxes[rel.toSegmentId]
     if (!a || !b) return
+    const noArrow = Number(rel.arrow == null ? 1 : rel.arrow) === 0
     const color = relColors[idx % relColors.length]
     const key = [rel.fromSegmentId, rel.toSegmentId].sort((x, y) => x - y).join('-')
-    const peers = groups[key] || [rel]
+    const peers = (groups[key] || [rel]).filter(r => Number(r.arrow == null ? 1 : r.arrow) !== 0)
     const pi = peers.findIndex(x => x.id === rel.id)
-    const spread = (pi - (peers.length - 1) / 2) * 12   // 完全重合的线左右错开
+    // 无箭头的线允许重合：不偏移
+    const spread = noArrow ? 0 : (pi - (peers.length - 1) / 2) * 12
 
     // 起点/终点使用上面统一分配的接线点
-    const offA = anchors[`${rel.fromSegmentId}-out-${rel.id}`] || 0
-    const offB = anchors[`${rel.toSegmentId}-in-${rel.id}`] || 0
+    const offA = noArrow ? 0 : (anchors[`${rel.fromSegmentId}-out-${rel.id}`] || 0)
+    const offB = noArrow ? 0 : (anchors[`${rel.toSegmentId}-in-${rel.id}`] || 0)
 
     let d
     if (a.col === b.col) {
-      const lane = sameColLane[rel.id] || 0
+      const lane = noArrow ? 0 : (sameColLane[rel.id] || 0)
       const xr = a.x + a.w + 16 + lane * 14 + spread
       const yA = a.y + a.h / 2 + offA
       const yB = b.y + b.h / 2 + offB
@@ -892,7 +902,7 @@ function renderTimeline() {
     relLayer.push(`<g class="rel-group" data-rel-id="${rel.id}" style="cursor:pointer">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14" style="pointer-events:stroke" />
       <path class="rel-line" d="${d}" fill="none" stroke="${color}" stroke-width="2"
-        marker-end="url(#tlArrow)" />
+        ${noArrow ? '' : 'marker-end="url(#tlArrow)"'} />
       ${dots}
     </g>`)
   })
@@ -1332,11 +1342,13 @@ function openRelationDialog(existing) {
     relForm.fromSegmentId = existing.fromSegmentId
     relForm.toSegmentId = existing.toSegmentId
     relForm.description = existing.description
+    relForm.arrow = existing.arrow == null ? 1 : Number(existing.arrow)
   } else {
     relForm.id = null
     relForm.fromSegmentId = null
     relForm.toSegmentId = null
     relForm.description = ''
+    relForm.arrow = 1
   }
   relDialogVisible.value = true
 }
@@ -1346,7 +1358,10 @@ async function saveRelation() {
     return
   }
   if (relForm.id) {
-    await http.put(`/segment/relation/${relForm.id}`, { description: relForm.description })
+    await http.put(`/segment/relation/${relForm.id}`, {
+      description: relForm.description,
+      arrow: relForm.arrow
+    })
   } else {
     await http.post('/segment/relation', { ...relForm })
   }

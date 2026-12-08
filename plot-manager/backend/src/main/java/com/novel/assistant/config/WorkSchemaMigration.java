@@ -28,6 +28,11 @@ public class WorkSchemaMigration implements ApplicationRunner {
             jdbcTemplate.execute("ALTER TABLE novel_part ADD COLUMN work_id INTEGER");
         }
         // 片段建议的状态：0 待看 / 1 采纳 / 2 驳回（老库由 resolved 回填）
+        if (!columnExists("segment_relation", "arrow")) {
+            jdbcTemplate.execute("ALTER TABLE segment_relation ADD COLUMN arrow INTEGER DEFAULT 1");
+            jdbcTemplate.update("UPDATE segment_relation SET arrow = 1 WHERE arrow IS NULL");
+        }
+
         if (!columnExists("segment_suggestion", "status")) {
             jdbcTemplate.execute(
                     "ALTER TABLE segment_suggestion ADD COLUMN status INTEGER DEFAULT 0");

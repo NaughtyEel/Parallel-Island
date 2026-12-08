@@ -42,6 +42,7 @@ public class SegmentRelationController {
             throw new IllegalArgumentException("fromSegmentId and toSegmentId are required");
         }
         if (body.getDescription() == null) body.setDescription("");
+        if (body.getArrow() == null) body.setArrow(1);
         SegmentRelation saved = segmentRelationRepository.save(body);
         workService.touchBySegment(saved.getFromSegmentId());
         return Result.ok(saved);
@@ -54,6 +55,7 @@ public class SegmentRelationController {
         if (body.getFromSegmentId() != null) existing.setFromSegmentId(body.getFromSegmentId());
         if (body.getToSegmentId() != null) existing.setToSegmentId(body.getToSegmentId());
         if (body.getDescription() != null) existing.setDescription(body.getDescription());
+        if (body.getArrow() != null) existing.setArrow(body.getArrow());
         SegmentRelation saved = segmentRelationRepository.save(existing);
         workService.touchBySegment(saved.getFromSegmentId());
         return Result.ok(saved);

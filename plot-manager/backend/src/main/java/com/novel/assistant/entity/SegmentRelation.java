@@ -24,6 +24,10 @@ public class SegmentRelation {
     @Column(name = "description")
     private String description = "";
 
+    /** 1 = 带箭头连线，0 = 不带箭头（允许重合、不做偏移） */
+    @Column(name = "arrow")
+    private Integer arrow = 1;
+
     public Long getId() {
         return id;
     }
@@ -46,6 +50,14 @@ public class SegmentRelation {
 
     public void setToSegmentId(Long toSegmentId) {
         this.toSegmentId = toSegmentId;
+    }
+
+    public Integer getArrow() {
+        return arrow;
+    }
+
+    public void setArrow(Integer arrow) {
+        this.arrow = arrow;
     }
 
     public String getDescription() {

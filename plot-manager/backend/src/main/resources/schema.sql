@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS segment_relation (
   from_segment_id INTEGER NOT NULL,
   to_segment_id INTEGER NOT NULL,
   description TEXT DEFAULT '',
+  arrow INTEGER DEFAULT 1,
   FOREIGN KEY (from_segment_id) REFERENCES novel_segment(id),
   FOREIGN KEY (to_segment_id) REFERENCES novel_segment(id)
 );
