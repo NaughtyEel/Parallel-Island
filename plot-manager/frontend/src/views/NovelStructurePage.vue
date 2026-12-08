@@ -91,8 +91,10 @@
       <div class="timeline-wrap" ref="timelineWrapRef">
         <el-button class="center-btn" size="small" :icon="Aim" @click="centerTimeline" title="重新居中">居中</el-button>
         <!-- 大段落列表：点击编辑开头结尾 -->
-        <div class="section-list">
-          <div class="section-list-title">大段落</div>
+        <div class="section-list" v-if="sectionListOpen">
+          <div class="section-list-title" @click="sectionListOpen = false">
+            大段落<span class="section-list-fold">收起</span>
+          </div>
           <div
             v-for="(sec, idx) in sections"
             :key="sec.id"
@@ -104,6 +106,7 @@
             <span class="section-name">{{ sec.title }}</span>
           </div>
         </div>
+        <button v-else class="section-list-toggle" @click="sectionListOpen = true">大段落</button>
         <div ref="mermaidRef" class="mermaid-container">
           <div ref="mermaidSvgContainer" class="mermaid-svg-container" :style="{ transform: `scale(${canvasScale})`, transformOrigin: 'top left' }"></div>
         </div>
@@ -434,7 +437,8 @@ const mermaidRef = ref(null)
 const mermaidSvgContainer = ref(null)
 const overlaySvgRef = ref(null)
 const timelineColumnsRef = ref(null)
-const canvasScale = ref(0.6)
+const canvasScale = ref(0.7)
+const sectionListOpen = ref(false)
 const locationSvgRef = ref(null)
 const relationSvgRef = ref(null)
 const timelineWrapRef = ref(null)
@@ -694,12 +698,13 @@ watch(currentVolumeId, () => {
 })
 
 // ================= 自绘时序图 =================
-// 之前用 Mermaid 的 Note 当片段盒子：Note 在 sequenceDiagram 里每条都独占一行，
-// 所以「同一行」的盒子其实被依次往下排，于是出现大片空白、错位、末尾总结跑到同一行。
-// 这里改成自己按网格画 SVG：列 = 大段落，行 = 该大段落内的片段序号。
+// 列 = 大段落，行 = 该大段落内的片段序号；全部按网格计算，位置确定、不会错位。
 const LAYOUT = {
-  colW: 190, colGap: 64, headerH: 58, segH: 52, segGap: 18,
-  padX: 48, padTop: 12, gapAfterHeader: 18, endGap: 16
+  colW: 190, colGap: 64,
+  headerH: 58, endBoxH: 44,
+  segH: 54, segGap: 34,          // 片段之间的上下间距（原来 18 太挤）
+  padX: 48, padTop: 12,
+  gapAfterHeader: 24, gapBeforeEnd: 34, gapBeforeSummary: 14
 }
 
 function colX(i) {
@@ -721,7 +726,6 @@ function clip(text, maxChars) {
   return t.length > maxChars ? t.slice(0, maxChars - 1) + '…' : t
 }
 
-/** 宋体小字按宽度折行，用于大段落结尾总结 */
 function wrapLines(text, width, fontSize) {
   const cpl = Math.max(6, Math.floor((width - 14) / fontSize))
   const lines = []
@@ -742,31 +746,34 @@ function renderTimeline() {
     return
   }
 
-  const parts = []
-  const boxes = {}   // segmentId -> {x,y,w,h,col,row}
-  let maxBottom = 0
+  const head = []      // 最底层：竖线
+  const mid = []       // 地点框（底色）
+  const boxes = {}     // segmentId -> 位置
+  const body = []      // 片段盒子
+  const top = []       // 列头、齿轮、结尾框、总结、地点文字（置顶）
+  const relLayer = []  // 关系线
 
-  // 1. 每列的片段盒子位置
+  // 1. 计算每列片段位置
+  let contentBottom = rowY(0) + LAYOUT.segH
   cols.forEach((sec, ci) => {
     const segs = sortedSegments(sec)
     segs.forEach((seg, ri) => {
-      boxes[seg.id] = {
-        x: colX(ci), y: rowY(ri), w: LAYOUT.colW, h: LAYOUT.segH, col: ci, row: ri, seg
-      }
+      boxes[seg.id] = { x: colX(ci), y: rowY(ri), w: LAYOUT.colW, h: LAYOUT.segH, col: ci, row: ri, seg }
+      contentBottom = Math.max(contentBottom, rowY(ri) + LAYOUT.segH)
     })
   })
 
-  // 2. 竖线（列生命线）
+  const endBoxY = contentBottom + LAYOUT.gapBeforeEnd
+
+  // 2. 竖线
   cols.forEach((sec, ci) => {
-    const segs = sortedSegments(sec)
-    const lastY = segs.length ? rowY(segs.length - 1) + LAYOUT.segH : rowY(0)
     const x = colX(ci) + LAYOUT.colW / 2
-    parts.push(`<line x1="${x}" y1="${LAYOUT.padTop + LAYOUT.headerH}" x2="${x}" y2="${lastY + 12}"
+    head.push(`<line x1="${x}" y1="${LAYOUT.padTop + LAYOUT.headerH}" x2="${x}" y2="${endBoxY}"
       stroke="#ddd6fe" stroke-width="1.5" />`)
-    maxBottom = Math.max(maxBottom, lastY)
   })
 
-  // 3. 地点框：同一列内连续相同地点合并
+  // 3. 地点框（底色），标签最后单独画，保证不被片段盖住
+  const locLabels = []
   cols.forEach((sec, ci) => {
     const segs = sortedSegments(sec)
     let run = []
@@ -777,12 +784,12 @@ function renderTimeline() {
       const last = run[run.length - 1]
       const color = first.locationColor || '#94a3b8'
       const x = colX(ci) - 10
-      const y = rowY(first.__row) - 8
-      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 16
-      parts.push(`<rect x="${x}" y="${y}" width="${LAYOUT.colW + 20}" height="${h}" rx="10"
+      const y = rowY(first.__row) - 26        // 上方留出标签位置
+      const h = (last.__row - first.__row) * (LAYOUT.segH + LAYOUT.segGap) + LAYOUT.segH + 34
+      mid.push(`<rect x="${x}" y="${y}" width="${LAYOUT.colW + 20}" height="${h}" rx="10"
         fill="${esc(color)}" fill-opacity="0.12" stroke="${esc(color)}" stroke-width="1.5" />`)
-      parts.push(`<text x="${x + 8}" y="${y + 15}" font-size="11" font-style="italic" font-weight="600"
-        fill="${esc(color)}" fill-opacity="0.75">${esc(first.locationName || '未知地点')}</text>`)
+      locLabels.push(`<text x="${x + 8}" y="${y + 15}" font-size="11" font-style="italic" font-weight="600"
+        fill="${esc(color)}" fill-opacity="0.85" style="pointer-events:none">${esc(first.locationName || '未知地点')}</text>`)
       run = []
     }
     segs.forEach((seg, ri) => {
@@ -794,34 +801,46 @@ function renderTimeline() {
     flush()
   })
 
-  // 4. 片段之间的联系线
+  // 4. 关系线：同一对片段之间的多条线自动左右错开
   const rels = renderedRelations.value || []
   const relColors = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#34495e']
+  const groups = {}
+  rels.forEach(r => {
+    const key = [r.fromSegmentId, r.toSegmentId].sort((a, b) => a - b).join('-')
+    ;(groups[key] = groups[key] || []).push(r)
+  })
   rels.forEach((rel, idx) => {
     const a = boxes[rel.fromSegmentId]
     const b = boxes[rel.toSegmentId]
     if (!a || !b) return
     const color = relColors[idx % relColors.length]
-    const sameCol = a.col === b.col
-    let x1, y1, x2, y2, d
-    if (sameCol) {
-      const right = a.row < b.row ? a.x + a.w : a.x
-      const xr = a.x + a.w + 14
+    const key = [rel.fromSegmentId, rel.toSegmentId].sort((x, y) => x - y).join('-')
+    const peers = groups[key] || [rel]
+    const pi = peers.findIndex(x => x.id === rel.id)
+    const spread = (pi - (peers.length - 1) / 2) * 12   // 重合的线左右各偏 12px
+
+    let d
+    if (a.col === b.col) {
+      const xr = a.x + a.w + 16 + spread
       const yA = a.y + a.h / 2
       const yB = b.y + b.h / 2
-      d = `M ${xr} ${yA} L ${xr + 12} ${yA} L ${xr + 12} ${yB} L ${xr + 4} ${yB}`
-      x1 = xr; y1 = yA; x2 = xr + 4; y2 = yB
+      const right = yB > yA
+      d = `M ${a.x + a.w} ${yA} L ${xr} ${yA} L ${xr} ${yB} L ${b.x + b.w} ${yB}`
+      if (!right) d = `M ${a.x + a.w} ${yA} L ${xr} ${yA} L ${xr} ${yB} L ${b.x + b.w} ${yB}`
     } else {
-      const leftToRight = a.col < b.col
-      x1 = leftToRight ? a.x + a.w : a.x
-      x2 = leftToRight ? b.x : b.x + b.w
-      y1 = a.y + a.h / 2
-      y2 = b.y + b.h / 2
-      const midX = (x1 + x2) / 2
+      const ltr = a.col < b.col
+      const x1 = ltr ? a.x + a.w : a.x
+      const x2 = ltr ? b.x : b.x + b.w
+      const y1 = a.y + a.h / 2
+      const y2 = b.y + b.h / 2
+      const midX = (x1 + x2) / 2 + spread
       d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
     }
-    parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2" marker-end="url(#tlArrow)"
-      data-rel-id="${rel.id}" class="tl-rel" style="cursor:pointer" />`)
+    // 透明加粗路径用于点击，避免 2px 线太难点
+    relLayer.push(`<path d="${d}" fill="none" stroke="transparent" stroke-width="14"
+      style="pointer-events:stroke;cursor:pointer" data-rel-id="${rel.id}" />`)
+    relLayer.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2"
+      marker-end="url(#tlArrow)" style="pointer-events:none" data-rel-id="${rel.id}" />`)
   })
 
   // 5. 片段盒子
@@ -829,55 +848,77 @@ function renderTimeline() {
     sortedSegments(sec).forEach((seg, ri) => {
       const b = boxes[seg.id]
       const selected = String(selectedSegmentId.value) === String(seg.id)
-      parts.push(`<g data-seg-id="${seg.id}" style="cursor:pointer">
+      body.push(`<g data-seg-id="${seg.id}" style="cursor:pointer">
         <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"
           fill="url(#segGrad)" stroke="${selected ? '#f59e0b' : '#4fc3f7'}" stroke-width="${selected ? 2.5 : 1.8}"
           filter="url(#segShadow)" />
         <text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 4}" text-anchor="middle" font-size="12.5"
-          font-weight="600" fill="#0d47a1">${esc(clip(seg.title, 14))}</text>
+          font-weight="600" fill="#0d47a1" style="pointer-events:none">${esc(clip(seg.title, 14))}</text>
       </g>`)
     })
   })
 
-  // 6. 列头（大段落名 + 齿轮）
+  // 6. 段落之间的虚线箭头（列头之间，从左指向右）
+  for (let i = 0; i + 1 < cols.length; i++) {
+    const y = LAYOUT.padTop + LAYOUT.headerH / 2
+    const x1 = colX(i) + LAYOUT.colW + 6
+    const x2 = colX(i + 1) - 6
+    if (x2 <= x1) continue
+    const midX = (x1 + x2) / 2
+    top.push(`<line x1="${x1}" y1="${y}" x2="${midX}" y2="${y}" stroke="#94a3b8" stroke-width="1.4"
+      stroke-dasharray="5 4" marker-end="url(#tlArrow)" />`)
+    top.push(`<line x1="${midX}" y1="${y}" x2="${x2}" y2="${y}" stroke="#94a3b8" stroke-width="1.4"
+      stroke-dasharray="5 4" />`)
+  }
+
+  // 7. 列头（开始名称框）
   cols.forEach((sec, ci) => {
     const x = colX(ci)
-    parts.push(`<g data-sec-id="${sec.id}" style="cursor:pointer">
+    top.push(`<g data-sec-id="${sec.id}" style="cursor:pointer">
       <rect x="${x}" y="${LAYOUT.padTop}" width="${LAYOUT.colW}" height="${LAYOUT.headerH}" rx="8"
         fill="#ede9fe" stroke="#ddd6fe" stroke-width="1.5" />
       <text x="${x + LAYOUT.colW / 2}" y="${LAYOUT.padTop + LAYOUT.headerH / 2 + 5}" text-anchor="middle"
-        font-size="13" font-weight="700" fill="#4c1d95">${esc(clip(sec.title, 12))}</text>
+        font-size="13" font-weight="700" fill="#4c1d95" style="pointer-events:none">${esc(clip(sec.title, 12))}</text>
     </g>`)
     if (!isGuest.value) {
       const cx = x + LAYOUT.colW - 12
       const cy = LAYOUT.padTop + 12
-      parts.push(`<g class="section-gear" data-sec-id="${sec.id}" style="cursor:pointer">
+      top.push(`<g class="section-gear" data-sec-id="${sec.id}" style="cursor:pointer">
         <circle cx="${cx}" cy="${cy}" r="9" fill="#eff6ff" stroke="#38bdf8" stroke-width="1.2" />
-        <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#0284c7">⚙</text>
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" fill="#0284c7"
+          style="pointer-events:none">⚙</text>
       </g>`)
     }
   })
 
-  // 7. 每列末尾的结尾总结（跟着自己那一列，不跨列对齐）
+  // 8. 列尾（结束名称框）+ 结尾总结
+  let summaryBottom = endBoxY + LAYOUT.endBoxH
   cols.forEach((sec, ci) => {
+    const x = colX(ci)
+    top.push(`<g data-sec-id="${sec.id}" style="cursor:pointer">
+      <rect x="${x}" y="${endBoxY}" width="${LAYOUT.colW}" height="${LAYOUT.endBoxH}" rx="8"
+        fill="#ede9fe" stroke="#ddd6fe" stroke-width="1.5" />
+      <text x="${x + LAYOUT.colW / 2}" y="${endBoxY + LAYOUT.endBoxH / 2 + 4}" text-anchor="middle"
+        font-size="12" font-weight="600" fill="#6d28d9" style="pointer-events:none">${esc(clip(sec.title, 13))}</text>
+    </g>`)
+
     const text = (sec.ending || '').trim()
     if (!text) return
-    const segs = sortedSegments(sec)
-    const baseY = (segs.length ? rowY(segs.length - 1) + LAYOUT.segH : rowY(0)) + LAYOUT.endGap
+    const baseY = endBoxY + LAYOUT.endBoxH + LAYOUT.gapBeforeSummary
     const lines = wrapLines(text, LAYOUT.colW, 11)
     const boxH = lines.length * 15 + 10
-    parts.push(`<rect x="${colX(ci)}" y="${baseY}" width="${LAYOUT.colW}" height="${boxH}" rx="6"
+    top.push(`<rect x="${x}" y="${baseY}" width="${LAYOUT.colW}" height="${boxH}" rx="6"
       fill="rgba(148,163,184,0.16)" stroke="rgba(148,163,184,0.4)" stroke-width="1" />`)
     lines.forEach((line, li) => {
-      parts.push(`<text x="${colX(ci) + 7}" y="${baseY + 13 + li * 15}" font-size="11"
+      top.push(`<text x="${x + 7}" y="${baseY + 13 + li * 15}" font-size="11"
         font-family="SimSun, 宋体, 'Songti SC', serif" fill="#475569">${esc(line)}</text>`)
     })
-    maxBottom = Math.max(maxBottom, baseY + boxH)
+    summaryBottom = Math.max(summaryBottom, baseY + boxH)
   })
 
   const n = cols.length
   const width = LAYOUT.padX * 2 + n * LAYOUT.colW + Math.max(0, n - 1) * LAYOUT.colGap
-  const height = Math.max(maxBottom, rowY(0) + LAYOUT.segH) + 40
+  const height = summaryBottom + 40
 
   host.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"
     viewBox="0 0 ${width} ${height}" style="display:block;max-width:none">
@@ -892,10 +933,15 @@ function renderTimeline() {
         <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
       </marker>
     </defs>
-    ${parts.join('\n')}
+    ${head.join('\n')}
+    ${mid.join('\n')}
+    ${body.join('\n')}
+    ${relLayer.join('\n')}
+    ${top.join('\n')}
+    ${locLabels.join('\n')}
   </svg>`
 
-  // 8. 交互绑定
+  // 9. 交互
   host.querySelectorAll('[data-seg-id]').forEach(el => {
     el.addEventListener('click', (ev) => {
       ev.stopPropagation()
@@ -911,10 +957,10 @@ function renderTimeline() {
       if (sec) editSection(sec)
     })
   })
-  host.querySelectorAll('.tl-rel').forEach(el => {
+  host.querySelectorAll('[data-rel-id]').forEach(el => {
     el.addEventListener('click', (ev) => {
       ev.stopPropagation()
-      if (hasPanned) return
+      ev.preventDefault()
       const rel = (renderedRelations.value || []).find(r => String(r.id) === el.dataset.relId)
       if (rel) openRelationDialog(rel)
     })
@@ -1476,6 +1522,14 @@ onUnmounted(() => {
   font-size: 12px; font-weight: 600; color: #666;
   padding: 4px 8px; border-bottom: 1px solid #eee; margin-bottom: 4px;
 }
+.section-list-toggle {
+  position: absolute; top: 50px; left: 12px; z-index: 100;
+  background: rgba(255,255,255,0.95); border: 1px solid #c5d0de; border-radius: 8px;
+  padding: 6px 12px; font-size: 12px; color: #5a6a7e; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(100,120,150,0.1);
+}
+.section-list-toggle:hover { border-color: #5b8def; color: #3d6fd6; }
+.section-list-fold { float: right; font-size: 11px; color: #5b8def; margin-left: 8px; font-weight: 400; }
 .section-list-item {
   display: flex; align-items: center; gap: 8px;
   padding: 6px 8px; border-radius: 6px; cursor: pointer;
